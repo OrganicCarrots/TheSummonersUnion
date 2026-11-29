@@ -1177,5 +1177,144 @@ test("protected units from the game are left alone instead of erroring", functio
     eq(key, nil, "no key for a protected unit")
 end)
 
+local function kickAndFlag(guid)
+    joinBadGroup()
+    summon("Tank", guid .. "a"); summon("Healer", guid .. "b"); summon("Dps", guid .. "c")
+    M.Advance(120)
+    getKicked()
+    local d = M.popups[#M.popups].data
+    StaticPopupDialogs.SUMMONERSUNION_KICKED.OnAccept(nil, d)
+    return ns.db.players["badlead-whitemane"], d
+end
+
+test("a confirmed summon-kick is remembered as its own incident", function()
+    local r, d = kickAndFlag("k1")
+    eq(#r.incidents, 1, "incidents")
+    local inc = r.incidents[1]
+    eq(inc.zone, "Molten Core", "zone")
+    eq(inc.summons, 3, "summons")
+    eq(inc.kind, "kick", "kind")
+    eq(inc.lastSummon, d.lastSummon, "last summon")
+    ok(inc.when >= d.lastSummon + 120, "when")
+    eq(table.concat(inc.summoned, ","), "Tank,Healer,Dps", "who was summoned")
+    M.Advance(600)
+    r = kickAndFlag("k2")
+    eq(#r.incidents, 2, "second kick appends")
+    eq(r.times, 2, "times")
+    ok(r.incidents[2].when > r.incidents[1].when, "newest last")
+    for i = 1, 12 do ns.FlagPlayer("badlead-whitemane", { kind = "kick", summons = 1, source = "you",
+        incident = { when = time() + i, zone = "Z" .. i, summons = 1, kind = "kick" } }, true) end
+    eq(#r.incidents, 10, "history capped")
+    eq(r.incidents[10].zone, "Z12", "newest kept")
+    eq(r.incidents[1].zone, "Z3", "oldest dropped")
+    ns.FlagByHand("badlead-whitemane", "Badlead-Whitemane")
+    eq(#r.incidents, 10, "a hand flag keeps the history")
+end)
+
+test("hand flags record no incident and can't be drafted", function()
+    ns.Slash("flag Badlead")
+    eq(ns.db.players["badlead-whitemane"].incidents, nil, "no incidents")
+    ns.Slash("report Badlead")
+    ok(M.chat[#M.chat]:find("You flagged them by hand", 1, true), "hand-flag reason")
+    local text, why = ns.ReportDraft("badlead-whitemane")
+    eq(text, nil, "no draft")
+    ok(why:find("by hand", 1, true), "reason returned")
+    ns.Slash("report Nobody")
+    ok(M.chat[#M.chat]:find("You haven't flagged them.", 1, true), "not flagged reason")
+end)
+
+test("imported or passed-on flags can't be drafted", function()
+    ns.ImportText(ns.Export({ players = { ["x-whitemane"] = { name = "X-Whitemane", when = time(), kind = "kick" } }, guilds = {} }))
+    ns.Slash("report X")
+    ok(M.chat[#M.chat]:find("This flag came from other players", 1, true), "imported reason")
+    ns.FlagPlayer("y-whitemane", { name = "Y-Whitemane", kind = "kick", source = "community" }, true)
+    local text, why = ns.ReportDraft("y-whitemane")
+    eq(text, nil, "no draft")
+    ok(why:find("other players", 1, true), "community reason")
+end)
+
+test("the report draft lists what you saw and sends nothing", function()
+    local r = kickAndFlag("d1")
+    M.Advance(5)
+    M.sent = {}
+    local text = assert(ns.ReportDraft("badlead-whitemane"))
+    ok(text:find("Summon-kicking: Badlead-Whitemane", 1, true), "name")
+    ok(text:find(ns.TimeText(r.incidents[1].when) .. " Molten Core: I summoned 3 players for them, then they removed me from the group 2 min later.", 1, true), "incident line")
+    ok(text:find("https://us.support.blizzard.com/en/help/article/42673", 1, true), "code of conduct")
+    ok(text:find("Blizzard penalizes false reports", 1, true), "false report reminder")
+    local short = text:match("^(.-)\n\n")
+    ok(#short < 250, "short enough for the comment box")
+    ok(not text:find("[\128-\255]"), "ascii only")
+    ns.Slash("report Badlead")
+    local box = _G.SummonersUnionIO
+    eq(box.title.text, "Report draft for Badlead-Whitemane", "window title")
+    eq(box.edit:GetText(), text, "draft in the box")
+    M.Advance(30)
+    eq(#M.sent, 0, "nothing sent")
+end)
+
+test("report drafts word disbands and quick kicks, newest first, five at most", function()
+    local now = time()
+    for i = 1, 7 do
+        local last = now
+        if i == 6 then last = now + i * 86400 - 30 elseif i == 5 then last = nil end
+        ns.FlagPlayer("z-whitemane", { name = "Z-Whitemane", kind = "kick", summons = 1, source = "you",
+            incident = { when = now + i * 86400, zone = "Zone" .. i, summons = i, kind = i == 7 and "disband" or "kick",
+                lastSummon = last } }, true)
+    end
+    local text = ns.ReportDraft("z-whitemane")
+    local block = text:match("^(.-)\n\n")
+    local lines = {}
+    for l in (block .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = l end
+    eq(#lines, 6, "header plus five incidents")
+    ok(lines[2]:find("Zone7: I summoned 7 players for them, then they disbanded the group", 1, true), "disband, newest first")
+    ok(lines[3]:find("less than a minute later.", 1, true), "under a minute")
+    ok(lines[4]:find("removed me from the group.$"), "no timing without a last summon")
+    ok(not block:find("Zone2", 1, true), "older ones left out")
+    ns.FlagPlayer("one-whitemane", { kind = "kick", source = "you", incident = { when = now, summons = 1, kind = "kick", lastSummon = now - 60 } }, true)
+    ok(ns.ReportDraft("one-whitemane"):find(": I summoned 1 player for them, then they removed me from the group 1 min later.", 1, true), "one summon")
+end)
+
+test("incidents never go out in shared messages or exports", function()
+    local r = kickAndFlag("n1")
+    M.Advance(5)
+    ok(r.incidents, "has incidents")
+    local msg = ns.EncodeFlag("P", "badlead-whitemane", r)
+    ok(not msg:find("Molten Core", 1, true), "no zone in the message")
+    ok(not msg:find("Tank", 1, true), "no summoned names in the message")
+    ok(#M.sent > 0, "the flag itself was shared")
+    for _, s in ipairs(M.sent) do ok(not s.text:find("Molten Core", 1, true) and not s.text:find("Tank", 1, true), "nothing sent has incidents") end
+    local text = ns.Export(ns.db)
+    ok(not text:find("Molten Core", 1, true), "no zone in the export")
+    ok(not text:find("Tank", 1, true), "no names in the export")
+    local fresh = { players = {}, guilds = {}, community = { players = {}, guilds = {} }, distrust = {}, reporterCounts = {}, settings = ns.db.settings }
+    ns.db = fresh
+    local okImport, res = ns.ImportText(text)
+    ok(okImport, "import works")
+    eq(res.players, 1, "player imported")
+    eq(fresh.players["badlead-whitemane"].incidents, nil, "no incidents imported")
+end)
+
+test("the right-click menu offers a report draft only with incidents", function()
+    local function entries()
+        M.units.target = { name = "Badlead", guild = "Greedy Raiders" }
+        local root = M.OpenMenu("MENU_UNIT_PLAYER", { unit = "target" })
+        M.units.target = nil
+        local out = {}
+        for _, e in ipairs(root.items[#root.items].items) do out[e.text] = e end
+        return out
+    end
+    eq(entries()["Draft a Blizzard report"], nil, "not flagged")
+    ns.FlagByHand("badlead-whitemane", "Badlead-Whitemane")
+    eq(entries()["Draft a Blizzard report"], nil, "hand flag")
+    kickAndFlag("m1")
+    local e = entries()["Draft a Blizzard report"]
+    ok(e, "shown with incidents")
+    e.fn()
+    eq(_G.SummonersUnionIO.title.text, "Report draft for Badlead-Whitemane", "opens the draft")
+    ns.UnflagPlayer("badlead-whitemane")
+    eq(entries()["Draft a Blizzard report"], nil, "gone after unflag")
+end)
+
 print(("\n%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

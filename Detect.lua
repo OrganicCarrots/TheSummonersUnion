@@ -65,7 +65,7 @@ function ns.ConsiderKick(s, kind)
     local leader = s.members[s.leader] or {}
     ns.ShowKickPrompt({
         key = s.leader, name = leader.name or s.leader, guildKey = leader.guildKey, guild = leader.guild,
-        summons = s.summons, zone = s.zone, kind = kind, lastSummon = s.lastSummon, targets = s.targets,
+        summons = s.summons, zone = s.zone, kind = kind, lastSummon = s.lastSummon, targets = s.targets, at = time(),
     })
 end
 

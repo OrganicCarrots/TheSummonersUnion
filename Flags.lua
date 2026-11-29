@@ -6,8 +6,20 @@ ns.REASONS = {
     manual = "flagged by hand",
 }
 
+ns.MAX_INCIDENTS = 10
+
+local function addIncident(r, inc)
+    if type(inc) ~= "table" then return end
+    local list = type(r.incidents) == "table" and r.incidents or {}
+    list[#list + 1] = inc
+    while #list > ns.MAX_INCIDENTS do table.remove(list, 1) end
+    r.incidents = list
+end
+
 local function upsert(store, key, rec)
     local old = store[key]
+    local inc = rec.incident
+    rec.incident = nil
     if old then
         old.times = (old.times or 1) + 1
         old.when = rec.when or time()
@@ -16,10 +28,13 @@ local function upsert(store, key, rec)
             if rec[f] ~= nil and rec[f] ~= "" then old[f] = rec[f] end
         end
         old.private = (old.private and rec.private) or nil
+        addIncident(old, inc)
         return old
     end
     rec.times = 1
     rec.when = rec.when or time()
+    rec.incidents = nil
+    addIncident(rec, inc)
     store[key] = rec
     return rec
 end
@@ -477,4 +492,65 @@ function ns.ImportText(text)
     end
     ns.Fire("FLAGS_CHANGED")
     return true, res
+end
+
+local REPORT_TIPS = {
+    "How to report: right-click their name or portrait, choose Report, pick the closest category and paste the lines above in the comment.",
+    "Code of Conduct: https://us.support.blizzard.com/en/help/article/42673",
+    "How to report a player: https://battle.net/support/article/99516",
+    "Only report what you saw yourself. Blizzard penalizes false reports.",
+}
+
+local function incidentLine(inc)
+    local n = tonumber(inc.summons) or 0
+    local what = inc.kind == "disband" and "disbanded the group" or "removed me from the group"
+    local later = ""
+    if tonumber(inc.lastSummon) and tonumber(inc.when) then
+        local mins = math.max(0, math.floor((inc.when - inc.lastSummon) / 60))
+        later = mins == 0 and " less than a minute later" or (" " .. mins .. " min later")
+    end
+    local zone = (inc.zone and inc.zone ~= "") and (" " .. inc.zone) or ""
+    return ("%s%s: I summoned %s for them, then they %s%s."):format(
+        ns.TimeText(inc.when), zone, plural(n, "player"), what, later)
+end
+
+function ns.ReportDraft(key)
+    local r = key and ns.db.players[key]
+    if not r then return nil, "You haven't flagged them." end
+    local list = type(r.incidents) == "table" and r.incidents or {}
+    if #list == 0 then
+        if r.source ~= "you" then
+            return nil, "This flag came from other players, so there's nothing you saw yourself to report."
+        end
+        return nil, "You flagged them by hand, so there's no recorded summon-kick to report. Only kicks the addon saw after your summons can be drafted."
+    end
+    local lines = { "Summon-kicking: " .. (r.name or key) }
+    for i = #list, math.max(1, #list - 4), -1 do lines[#lines + 1] = incidentLine(list[i]) end
+    lines[#lines + 1] = ""
+    for _, tip in ipairs(REPORT_TIPS) do lines[#lines + 1] = tip end
+    return table.concat(lines, "\n")
+end
+
+function ns.HasIncidents(key)
+    local r = key and ns.db.players[key]
+    return r ~= nil and type(r.incidents) == "table" and #r.incidents > 0
+end
+
+function ns.ShowReportFor(key, display)
+    local text, why = ns.ReportDraft(key)
+    if not text then
+        ns.Print(why)
+        return
+    end
+    local r = ns.db.players[key]
+    ns.ShowReportDraft((r and r.name) or display or key, text)
+end
+
+function ns.SlashReport(rest)
+    local key, display = resolvePlayer(rest)
+    if not key then
+        ns.Print("Usage: /su report <name>, or target the player first.")
+        return
+    end
+    ns.ShowReportFor(key, display)
 end

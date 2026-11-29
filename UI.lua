@@ -7,7 +7,9 @@ local function flagFromPrompt(d, withGuild)
     end
     local note = (#(d.targets or {}) > 0) and ("summoned " .. table.concat(d.targets, ", ")) or nil
     ns.FlagPlayer(d.key, { name = d.name, guildKey = d.guildKey, guild = d.guild, summons = d.summons,
-        zone = d.zone, kind = d.kind, note = note, source = "you" })
+        zone = d.zone, kind = d.kind, note = note, source = "you",
+        incident = { when = d.at or time(), zone = d.zone, summons = d.summons, kind = d.kind, lastSummon = d.lastSummon,
+            summoned = { unpack(d.targets or {}) } } })
     if withGuild and d.guildKey then
         ns.FlagGuild(d.guildKey, { name = d.guild, summons = d.summons, zone = d.zone, kind = d.kind,
             note = "leader " .. (d.name or d.key), source = "you" })
@@ -327,4 +329,17 @@ function ns.ShowImport()
     end)
     box:Show()
     box.edit:SetFocus()
+end
+
+function ns.ShowReportDraft(name, text)
+    if not box then buildBox() end
+    box.title:SetText("Report draft for " .. name)
+    box.help:SetText("Press Ctrl+C to copy, then paste it into Blizzard's report window. Nothing is sent from here.")
+    box.edit:SetText(text)
+    box.updateHint()
+    box.action:SetText("Close")
+    box.action:SetScript("OnClick", function() box:Hide() end)
+    box:Show()
+    box.edit:SetFocus()
+    box.edit:HighlightText()
 end

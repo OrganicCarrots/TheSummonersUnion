@@ -30,6 +30,9 @@ local function addEntries(_, root, context)
     else
         sub:CreateButton("Flag " .. display, function() ns.FlagByHand(key, display, gk, gn) end)
     end
+    if ns.HasIncidents(key) then
+        sub:CreateButton("Draft a Blizzard report", function() ns.ShowReportFor(key, display) end)
+    end
     if gk and gn then
         if ns.db.guilds[gk] then
             sub:CreateButton("Unflag guild <" .. gn .. ">", function()

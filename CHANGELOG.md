@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0-beta2.5
+
+- `/su report <name>` (or right-click them) puts together a report you can copy into Blizzard's report
+  window, from the summon-kicks the addon saw itself. It never sends anything.
+- Each summon-kick is now remembered on its own (the last 10 per player) instead of the newest one
+  replacing the last.
+
 ## v1.0.0-beta2.4.3
 
 - Fixed an error on Retail when hovering over some players or things in the world (bad argument to UnitIsPlayer).

@@ -316,6 +316,7 @@ local HELP = {
     "/su flagguild [guild] - flag a guild (your target's guild if none)",
     "/su unflag <name>  |  /su unflagguild <guild>",
     "/su check [name] - look a player up",
+    "/su report [name] - draft a Blizzard report from the summon-kicks you saw",
     "/su list - print your flags to chat",
     "/su export  |  /su import - share lists as text",
     "/su share guild|group|channel on|off - /su share channel on is recommended",
@@ -385,6 +386,8 @@ function ns.Slash(msg)
         ns.SlashUnflagGuild(rest)
     elseif cmd == "check" then
         ns.SlashCheck(rest)
+    elseif cmd == "report" then
+        ns.SlashReport(rest)
     elseif cmd == "list" then
         ns.SlashList()
     elseif cmd == "export" then
