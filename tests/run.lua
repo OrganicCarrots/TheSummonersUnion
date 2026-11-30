@@ -1316,5 +1316,63 @@ test("the right-click menu offers a report draft only with incidents", function(
     eq(entries()["Draft a Blizzard report"], nil, "gone after unflag")
 end)
 
+local function importOne(kind, key, rec)
+    local data = { players = {}, guilds = {} }
+    data[kind == "P" and "players" or "guilds"][key] = rec
+    ok(ns.ImportText(ns.Export(data)), "import worked")
+end
+
+test("your flag on an imported player stays private until you group with them", function()
+    importOne("P", "x-whitemane", { name = "X-Whitemane", when = time(), kind = "kick" })
+    M.Advance(5)
+    M.sent = {}
+    ns.FlagPlayer("x-whitemane", { name = "X-Whitemane", kind = "manual", source = "you" }, true)
+    local r = ns.db.players["x-whitemane"]
+    eq(r.source, "you", "now yours")
+    eq(r.private, true, "private")
+    M.Advance(5)
+    for _, x in ipairs(sentRecords("F")) do ok(x.m.key ~= "x-whitemane", "not sent") end
+    for _, m in ipairs(ns.SyncMessages(0)) do ok(not m:find("x-whitemane", 1, true), "not in sync answers") end
+end)
+
+test("your flag on an imported player you grouped with is shared", function()
+    importOne("P", "x-whitemane", { name = "X-Whitemane", when = time(), kind = "kick" })
+    ns.NoteGrouped("x-whitemane")
+    M.Advance(5)
+    M.sent = {}
+    ns.FlagPlayer("x-whitemane", { name = "X-Whitemane", kind = "manual", source = "you" }, true)
+    local r = ns.db.players["x-whitemane"]
+    eq(r.source, "you", "now yours")
+    eq(r.private, nil, "not private")
+    M.Advance(5)
+    local n = 0
+    for _, x in ipairs(sentRecords("F")) do if x.m.key == "x-whitemane" then n = n + 1 end end
+    ok(n > 0, "shared")
+end)
+
+test("your flag on an imported guild stays private without grouping", function()
+    importOne("G", "greedy raiders@whitemane", { name = "Greedy Raiders", when = time(), kind = "kick" })
+    M.Advance(5)
+    M.sent = {}
+    ns.FlagGuild("greedy raiders@whitemane", { name = "Greedy Raiders", kind = "manual", source = "you" }, true)
+    local r = ns.db.guilds["greedy raiders@whitemane"]
+    eq(r.source, "you", "now yours")
+    eq(r.private, true, "private")
+    M.Advance(5)
+    for _, x in ipairs(sentRecords("F")) do ok(x.m.key ~= "greedy raiders@whitemane", "not sent") end
+end)
+
+test("flagging someone again keeps your earlier flag's sharing", function()
+    ns.NoteGrouped("y-whitemane")
+    ns.FlagPlayer("y-whitemane", { name = "Y-Whitemane", kind = "manual", source = "you" }, true)
+    eq(ns.db.players["y-whitemane"].private, nil, "shared first")
+    ns.db.seen["y-whitemane"] = nil
+    ns.FlagPlayer("y-whitemane", { name = "Y-Whitemane", kind = "manual", source = "you" }, true)
+    eq(ns.db.players["y-whitemane"].private, nil, "still shared")
+    ns.FlagPlayer("z-whitemane", { name = "Z-Whitemane", kind = "manual", source = "you" }, true)
+    ns.FlagPlayer("z-whitemane", { name = "Z-Whitemane", kind = "manual", source = "you" }, true)
+    eq(ns.db.players["z-whitemane"].private, true, "private twice stays private")
+end)
+
 print(("\n%d passed, %d failed"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)

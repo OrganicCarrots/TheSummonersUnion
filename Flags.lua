@@ -24,10 +24,15 @@ local function upsert(store, key, rec)
         old.times = (old.times or 1) + 1
         old.when = rec.when or time()
         old.summons = (old.summons or 0) + (rec.summons or 0)
+        local fresh = rec.source == "you" and old.source ~= "you"
         for _, f in ipairs({ "name", "guild", "guildKey", "zone", "kind", "reason", "note", "source", "class", "by" }) do
             if rec[f] ~= nil and rec[f] ~= "" then old[f] = rec[f] end
         end
-        old.private = (old.private and rec.private) or nil
+        if fresh then
+            old.private = rec.private
+        else
+            old.private = (old.private and rec.private) or nil
+        end
         addIncident(old, inc)
         return old
     end

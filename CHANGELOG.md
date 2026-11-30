@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.0-beta2.5.1
+
+- Flagging someone you'd imported but never grouped with keeps your flag to yourself, like any other flag for someone you haven't grouped with.
+
 ## v1.0.0-beta2.5
 
 - `/su report <name>` (or right-click them) puts together a report you can copy into Blizzard's report
