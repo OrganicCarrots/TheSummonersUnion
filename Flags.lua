@@ -193,33 +193,36 @@ function ns.ReporterClasses(bucket, key)
 end
 
 local function tally(total, members, mine)
-    local by = plural(members, "union member") .. (mine and ", including you" or "")
-    if mine and members == 1 then by = "you" end
-    return ("flagged %s by %s"):format(plural(total, "time"), by)
+    if mine and members == 1 then
+        return "reported only by you" .. (total > 1 and (" (" .. plural(total, "report") .. " in all)") or "")
+    end
+    return ("reported by %s%s (%s in all)"):format(plural(members, "union member"),
+        mine and ", you included" or "", plural(total, "report"))
 end
 
-local function yours(p)
+local function yours(p, name)
     local times = p.times or 1
-    return ("you flagged them %s (%s%s)"):format(
+    return ("%s %s (%s%s)"):format(name and ("You reported " .. name) or "you reported them",
         times > 1 and (times .. " times, last on " .. ns.TimeText(p.when)) or ("on " .. ns.TimeText(p.when)),
         ns.REASONS[p.kind] or p.kind or "flagged", (p.summons or 0) > 0 and (", " .. p.summons .. " summons") or "")
 end
 
-function ns.Describe(s)
+function ns.Describe(s, who)
     local parts, cap = {}, ns.LIMITS.countCap
     local p, g = s.player, s.guild
     if s.cPlayerShown then
         local total, members = s.cPlayerTotal or s.cPlayer, s.cPlayer
         if p then total, members = total + math.min(p.times or 1, cap), members + 1 end
-        parts[#parts + 1] = tally(total, members, p ~= nil)
+        parts[#parts + 1] = (who and (who .. " has been ") or "") .. tally(total, members, p ~= nil)
     end
-    if p then parts[#parts + 1] = yours(p) end
+    if p then parts[#parts + 1] = yours(p, #parts == 0 and who or nil) end
     if g or s.cGuildShown then
         local total, members = 0, 0
         if s.cGuildShown then total, members = s.cGuildTotal or s.cGuild, s.cGuild end
         if g then total, members = total + math.min(g.times or 1, cap), members + 1 end
         local name = (g and g.name) or (s.cGuildLatest and s.cGuildLatest.n) or s.guildKey
-        parts[#parts + 1] = ("their guild <%s> has been %s"):format(name, tally(total, members, g ~= nil))
+        local owner = (#parts == 0 and who) and (who .. "'s") or "their"
+        parts[#parts + 1] = ("%s guild <%s> has been %s"):format(owner, name, tally(total, members, g ~= nil))
     end
     return table.concat(parts, "; ")
 end
@@ -237,7 +240,7 @@ ns.On("PARTY_INVITE_REQUEST", function(inviter)
     local key, display = ns.PlayerKey(inviter)
     local s = ns.Status(key)
     if not s.flagged then return end
-    ns.Alert(("%s invited you to a group: %s."):format(display, ns.Describe(s)))
+    ns.Alert(("Watch out: %s invited you to a group. %s."):format(display, ns.Describe(s, display)))
     if ns.db.settings.autoDecline then
         DeclineGroup()
         if StaticPopup_Hide then StaticPopup_Hide("PARTY_INVITE") end
@@ -263,7 +266,7 @@ local function scanGroup()
                 warnedPlayers[key] = true
                 if gkey then warnedGuilds[gkey] = true end
                 local lead = UnitIsGroupLeader(unit) and " (group leader)" or ""
-                ns.Alert(("%s%s is in your group: %s."):format(display, lead, ns.Describe(s)))
+                ns.Alert(("Watch out: %s%s is in your group. %s."):format(display, lead, ns.Describe(s, display)))
             end
         end
     end
@@ -448,7 +451,7 @@ function ns.SlashCheck(rest)
     end
     local s = ns.Status(key, gk)
     if s.flagged then
-        ns.Print(display .. ": " .. ns.Describe(s) .. ".")
+        ns.Print(ns.Describe(s, display) .. ".")
         local why = s.player and (s.player.reason or s.player.note)
         if why then ns.Print("  Your reason: " .. why) end
         local classes = ns.ReporterClasses("players", key)

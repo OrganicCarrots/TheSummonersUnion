@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.0-beta2.5.2
+
+- Warnings about flagged players are worded more clearly, so they don't read like they're about you.
+
 ## v1.0.0-beta2.5.1
 
 - Flagging someone you'd imported but never grouped with keeps your flag to yourself, like any other flag for someone you haven't grouped with.
