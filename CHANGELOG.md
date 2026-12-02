@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.0-beta2.5.4
+
+- On WoW Forever, flagging or checking someone by first name finds the person you grouped with, so the flag is shared. If you grouped with two people with that first name, it asks which one.
+- Fixed the "Ignoring reports from..." message showing again at every login. It only shows when someone goes over the limit that day.
+
 ## v1.0.0-beta2.5.3
 
 - Links to The Scab List and Solidarity, which share the same list window if you run them together.

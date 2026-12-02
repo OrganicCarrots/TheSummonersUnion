@@ -69,9 +69,14 @@ function ns.EncodeQuery(sinceDay, full)
     return table.concat({ PROTO, "Q", tostring(sinceDay or 0), full and "all" or "" }, SEP)
 end
 
+local function personKey(k)
+    if k and ns.HomeRealm() == "" then return ns.PersonKey(k) end
+    return k
+end
+
 local function reporterKey(s)
     if not s or not s:find("^[^%-]+%-[^%-]*$") then return nil end
-    return (ns.PlayerKey(s))
+    return personKey((ns.PlayerKey(s)))
 end
 
 local function decodeRecord(f)
@@ -258,13 +263,16 @@ local function dropReport(bucket, key, reporter)
     return true
 end
 
+local warned = {}
 local function flooded(reporter, day)
     local db = ns.db
     local k = reporter .. "|" .. day
     db.filed[k] = (db.filed[k] or 0) + 1
     if db.filed[k] <= ns.LIMITS.dailyReports then return false end
-    if not db.distrust[reporter] then
+    if day == ns.Today() and not db.distrust[reporter] then
         db.distrust[reporter] = "auto"
+        if warned[reporter] then return true end
+        warned[reporter] = true
         local display = ns.DisplayName(reporter)
         ns.Print(("Ignoring reports from %s: they filed more than %d in one day. /su trust %s counts them again."):format(
             display, ns.LIMITS.dailyReports, display))
@@ -462,7 +470,7 @@ end
 
 function ns.ResetSync()
     pending, lastReply, outbox, flushing, forwarded, windowStart, denied = {}, {}, {}, false, 0, 0, {}
-    rate, streams = {}, {}
+    rate, streams, warned = {}, {}, {}
 end
 
 local function flush()
@@ -563,7 +571,7 @@ end
 ns.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     if ns.IsSecret(prefix) or ns.IsSecret(text) or ns.IsSecret(sender) then return end
     if prefix ~= PREFIX or not text or not sender or not ns.db then return end
-    local senderKey = ns.PlayerKey(sender)
+    local senderKey = personKey((ns.PlayerKey(sender)))
     if not senderKey or senderKey == ns.playerKey or ns.db.distrust[senderKey] then return end
     if tooMany(senderKey) then
         ns.db.distrust[senderKey] = "auto"

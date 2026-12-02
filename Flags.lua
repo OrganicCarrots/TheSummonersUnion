@@ -346,10 +346,40 @@ function ns.Prune()
 end
 ns.OnReady(ns.Prune)
 
-local function resolvePlayer(rest)
+local function byFirstName(name)
+    if ns.HomeRealm() ~= "" or name:find("[%-%s]") then return {} end
+    local prefix = ns.PlayerKey(name)
+    local found, list = {}, {}
+    local function add(key, display)
+        if key and key ~= ns.playerKey and not found[key] and key:sub(1, #prefix) == prefix then
+            found[key] = true
+            list[#list + 1] = { key, display or ns.DisplayName(key) }
+        end
+    end
+    for _, unit in ipairs(ns.GroupUnits()) do add(ns.UnitKey(unit)) end
+    if #list == 0 then
+        for key in pairs(ns.db.seen) do
+            if ns.GroupedRecently(key) then add(key) end
+        end
+    end
+    table.sort(list, function(a, b) return a[1] < b[1] end)
+    return list
+end
+
+local function resolvePlayer(rest, exact)
     local name, reason = ns.Trim(rest):match("^(%S+)%s*(.-)$")
     if name then
         local key, display = ns.PlayerKey(name)
+        local matches = (exact and ns.db.players[key]) and {} or byFirstName(name)
+        if #matches > 1 then
+            local names = {}
+            for i, m in ipairs(matches) do names[i] = m[2] end
+            ns.Print(("You've grouped with more than one %s: %s. Which one? Type it as First-Last."):format(
+                display, table.concat(names, ", ")))
+            return false
+        elseif #matches == 1 then
+            key, display = matches[1][1], matches[1][2]
+        end
         for _, unit in ipairs(ns.GroupUnits()) do
             if ns.UnitKey(unit) == key then
                 local gk, gn = ns.UnitGuild(unit)
@@ -404,6 +434,7 @@ end
 
 function ns.SlashFlag(rest)
     local key, display, gk, gn, reason = resolvePlayer(rest)
+    if key == false then return end
     if not key then
         ns.Print("Usage: /su flag <name> [reason], or target the player first. Two part names go as First-Last.")
         return
@@ -421,7 +452,8 @@ function ns.SlashFlagGuild(rest)
 end
 
 function ns.SlashUnflag(rest)
-    local key, display = resolvePlayer(rest)
+    local key, display = resolvePlayer(rest, true)
+    if key == false then return end
     if key and ns.UnflagPlayer(key) then
         ns.Print("Removed your flag on " .. display .. ".")
     else
@@ -444,7 +476,8 @@ function ns.SlashUnflagGuild(rest)
 end
 
 function ns.SlashCheck(rest)
-    local key, display, gk = resolvePlayer(rest)
+    local key, display, gk = resolvePlayer(rest, true)
+    if key == false then return end
     if not key then
         ns.Print("Usage: /su check <name>, or target the player first.")
         return
@@ -555,7 +588,8 @@ function ns.ShowReportFor(key, display)
 end
 
 function ns.SlashReport(rest)
-    local key, display = resolvePlayer(rest)
+    local key, display = resolvePlayer(rest, true)
+    if key == false then return end
     if not key then
         ns.Print("Usage: /su report <name>, or target the player first.")
         return

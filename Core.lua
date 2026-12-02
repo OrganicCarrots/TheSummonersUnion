@@ -204,7 +204,14 @@ function ns.UnitGuild(unit)
     return ns.GuildKey(guild, guildRealm)
 end
 
+function ns.PersonKey(k)
+    if type(k) ~= "string" then return k end
+    local first, last = k:match("^(%S+) (.+)%-$")
+    return first and (first .. "-" .. last:gsub("[%s%-']", "")) or k
+end
+
 function ns.FixRealmless(db)
+    local person = ns.PersonKey
     local function fold(k) return k and (k:gsub("@.*$", "@")) end
     local function rekey(store, merge)
         local moves = {}
@@ -236,10 +243,6 @@ function ns.FixRealmless(db)
         end
     end
 
-    local function person(k)
-        local first, last = k:match("^(%S+) (.+)%-$")
-        return first and (first .. "-" .. last:gsub("[%s%-']", "")) or k
-    end
     for _, bucket in ipairs({ "players", "guilds" }) do
         for _, reports in pairs(db.community[bucket]) do
             local moves = {}
@@ -259,6 +262,13 @@ function ns.FixRealmless(db)
     local distrust = {}
     for who, v in pairs(db.distrust) do distrust[person(who)] = v end
     db.distrust = distrust
+    local filed = {}
+    for k, n in pairs(db.filed) do
+        local who, day = k:match("^(.*)|([^|]*)$")
+        local nk = who and (person(who) .. "|" .. day) or k
+        filed[nk] = (filed[nk] or 0) + n
+    end
+    db.filed = filed
 end
 ns.OnReady(function() if ns.HomeRealm() == "" then ns.FixRealmless(ns.db) end end)
 

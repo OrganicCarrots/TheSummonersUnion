@@ -797,6 +797,65 @@ test("someone filing lots of reports in a day gets ignored", function()
     eq(ns.Status("newvictim-whitemane").cPlayer, 1, "and their daily count starts over")
 end)
 
+local function ignoreLines()
+    local n = 0
+    for _, line in ipairs(M.chat) do
+        if line:find("Ignoring reports from", 1, true) then n = n + 1 end
+    end
+    return n
+end
+
+test("going over the daily limit today warns once and ignores them", function()
+    for i = 1, ns.LIMITS.dailyReports + 3 do
+        local target = "Victim" .. string.char(96 + i) .. "-Whitemane"
+        hear(relayMsg("Spammer-Faerlina", 0, 1, target), "GUILD", "Relayer" .. string.char(96 + i) .. "-Whitemane")
+    end
+    eq(ns.db.distrust["spammer-faerlina"], "auto", "auto distrusted")
+    eq(ignoreLines(), 1, "told once")
+end)
+
+test("old synced reports over the limit are refused quietly", function()
+    for i = 1, ns.LIMITS.dailyReports + 3 do
+        local target = "Victim" .. string.char(96 + i) .. "-Whitemane"
+        hear(relayMsg("Spammer-Faerlina", 3, 1, target), "GUILD", "Relayer" .. string.char(96 + i) .. "-Whitemane")
+    end
+    eq(ns.db.reporterCounts["spammer-faerlina"], ns.LIMITS.dailyReports, "only the daily limit stored")
+    eq(ns.db.distrust["spammer-faerlina"], nil, "not distrusted")
+    eq(ignoreLines(), 0, "no message")
+end)
+
+test("with no realms, someone ignored last login stays ignored without a new message", function()
+    noRealms(function()
+        local today = ns.Today()
+        ns.db.distrust["spam mer-"] = "auto"
+        ns.db.filed["spam mer-|" .. today] = ns.LIMITS.dailyReports + 1
+        ns.FixRealmless(ns.db)
+        ns.ResetSync()
+        eq(ns.db.distrust["spam-mer"], "auto", "distrust re-keyed")
+        eq(ns.db.filed["spam-mer|" .. today], ns.LIMITS.dailyReports + 1, "daily count re-keyed")
+        hear(relayMsg("Spam Mer-", 0, 1, "Victim-"), "GUILD", "Relay Guy")
+        eq(ns.db.community.players["victim-"], nil, "old style relay still ignored")
+        eq(ns.db.distrust["spam mer-"], nil, "no old style key added")
+        eq(ignoreLines(), 0, "no new message")
+        hear(ns.EncodeFlag("P", "other-", { name = "Other", kind = "kick" }), "GUILD", "Spam Mer")
+        eq(ns.db.community.players["other-"], nil, "their own reports too")
+    end)
+end)
+
+test("with no realms, old style reporter names count as the same person", function()
+    noRealms(function()
+        for i = 1, ns.LIMITS.dailyReports + 1 do
+            local target = "Victim" .. string.char(96 + i) .. "-"
+            local reporter = i % 2 == 0 and "Spam Mer-" or "Spam-Mer"
+            hear(relayMsg(reporter, 0, 1, target), "GUILD", "Relay" .. string.char(96 + i) .. " Guy")
+        end
+        eq(ns.db.distrust["spam-mer"], "auto", "one key for both spellings")
+        eq(ns.db.distrust["spam mer-"], nil, "no old style key")
+        eq(ignoreLines(), 1, "told once")
+        ok(table.concat(M.chat, "\n"):find("Ignoring reports from Spam-Mer:", 1, true), "shown as First-Last")
+    end)
+end)
+
 test("flags on people you haven't grouped with stay private", function()
     ns.Slash("flag Stranger-Mankrik rude")
     local r = ns.db.players["stranger-mankrik"]
@@ -811,6 +870,77 @@ test("flags on people you haven't grouped with stay private", function()
     eq(ns.db.players["stranger-mankrik"].private, nil, "shared once you've grouped")
     M.Advance(5)
     eq(#M.sent, 1, "broadcast to guild")
+end)
+
+test("with no realms, a first name finds the person you grouped with", function()
+    noRealms(function()
+        M.SetGroup({ { name = "Primarch", realm = "Stitch" } })
+        M.Fire("GROUP_ROSTER_UPDATE")
+        M.SetGroup(nil)
+        M.Fire("GROUP_ROSTER_UPDATE")
+        ns.Slash("flag Primarch rude")
+        local r = ns.db.players["primarch-stitch"]
+        ok(r, "flagged the grouped player")
+        eq(r.private, nil, "shared")
+        eq(r.name, "Primarch-Stitch", "shown as First-Last")
+        eq(ns.db.players["primarch-"], nil, "no one-word key")
+        ok(not M.chat[#M.chat]:find("Only you will see it", 1, true), "no private note")
+        ns.Slash("check Primarch")
+        ok(table.concat(M.chat, "\n"):find("Primarch-Stitch", 1, true), "check finds them")
+        ns.Slash("unflag Primarch")
+        eq(ns.db.players["primarch-stitch"], nil, "unflag finds them")
+
+        ns.NoteGrouped("primarch-vale")
+        M.SetGroup({ { name = "Primarch", realm = "Stitch" } })
+        ns.Slash("flag Primarch")
+        ok(ns.db.players["primarch-stitch"] and not ns.db.players["primarch-vale"], "your current group comes first")
+    end)
+end)
+
+test("with no realms, a first name shared by two people asks which one", function()
+    noRealms(function()
+        ns.NoteGrouped("primarch-stitch")
+        ns.NoteGrouped("primarch-vale")
+        ns.Slash("flag Primarch")
+        eq(next(ns.db.players), nil, "nothing flagged")
+        local line = M.chat[#M.chat]
+        ok(line:find("Primarch-Stitch, Primarch-Vale", 1, true) and line:find("Which one?", 1, true), line)
+        eq(#M.chat, 1, "one line")
+    end)
+end)
+
+test("with no realms, a first name nobody matches works as before", function()
+    noRealms(function()
+        ns.NoteGrouped("primarch-stitch")
+        ns.Slash("flag Nobody")
+        eq(ns.db.players["nobody-"].private, true, "same key and private flag as before")
+        M.Advance(8 * 86400)
+        ns.Slash("flag Primarch")
+        eq(ns.db.players["primarch-"].private, true, "someone grouped over a week ago isn't matched")
+    end)
+end)
+
+test("with no realms, an old one-word flag can still be checked and removed by name", function()
+    noRealms(function()
+        ns.Slash("flag Primarch")
+        eq(ns.db.players["primarch-"].private, true, "private one-word flag")
+        M.SetGroup({ { name = "Primarch", realm = "Stitch" } })
+        M.Fire("GROUP_ROSTER_UPDATE")
+        ns.Slash("check Primarch")
+        ok(M.chat[#M.chat]:find("private", 1, true), "check finds the old flag")
+        ns.Slash("unflag Primarch")
+        eq(ns.db.players["primarch-"], nil, "old flag removed")
+        ok(M.chat[#M.chat]:find("Removed your flag on Primarch.", 1, true), M.chat[#M.chat])
+        ns.Slash("flag Primarch")
+        eq(ns.db.players["primarch-stitch"].private, nil, "flagging again finds the grouped player")
+    end)
+end)
+
+test("on a realm, a first name still means your own realm", function()
+    ns.NoteGrouped("primarch-stitch")
+    ns.Slash("flag Primarch")
+    eq(ns.db.players["primarch-stitch"], nil, "not matched by first name")
+    eq(ns.db.players["primarch-whitemane"].private, true, "home realm as before")
 end)
 
 test("grouping with someone is remembered for a week", function()
