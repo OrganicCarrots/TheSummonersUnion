@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.0-beta2.5.3
+
+- Links to The Scab List and Solidarity, which share the same list window if you run them together.
+
 ## v1.0.0-beta2.5.2
 
 - Warnings about flagged players are worded more clearly, so they don't read like they're about you.

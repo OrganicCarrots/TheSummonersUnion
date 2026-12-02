@@ -108,6 +108,14 @@ The addon is open source, so someone could change their copy to skip the checks 
 own flags. That's why the checks that matter (thresholds, caps, flood detection) happen on
 the receiving end.
 
+## Other addons
+
+- [The Scab List](https://github.com/OrganicCarrots/TheScabList) catches ninja looters.
+- [Solidarity](https://github.com/OrganicCarrots/Solidarity) lets you vouch for good players
+  you meet in dungeons and raids.
+
+If you run them together they share one list window and minimap button.
+
 ## Game versions
 
 Classic Era (incl. Hardcore and SoD), TBC Anniversary, MoP Classic, WoW Forever and Retail.

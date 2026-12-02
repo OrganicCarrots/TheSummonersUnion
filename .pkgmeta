@@ -11,3 +11,7 @@ ignore:
   - build.sh
   - dist
   - README.md
+
+optional-dependencies:
+  - the-scab-list
+  - solidarity
