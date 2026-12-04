@@ -560,6 +560,61 @@ test("turning the union channel on and off joins and leaves it", function()
     eq(M.leftChannels[1], "SummonersUnion", "left")
 end)
 
+test("the union channel moves below channels joined after it", function()
+    M.channels = { General = 1, Trade = 2 }
+    ns.Slash("share channel on")
+    eq(M.channels.SummonersUnion, 3, "took the first free number")
+    M.Advance(8)
+    eq(#M.swaps, 0, "already last, nothing to move")
+    M.JoinChannel("World")
+    M.JoinChannel("MyGuildAlts")
+    eq(M.channels.World, 4, "world joined after it")
+    M.Fire("CHAT_MSG_CHANNEL_NOTICE")
+    M.Fire("CHANNEL_UI_UPDATE")
+    M.Advance(3)
+    eq(M.channels.World, 3, "world gets its normal number")
+    eq(M.channels.MyGuildAlts, 4, "the next one too")
+    eq(M.channels.SummonersUnion, 5, "union channel at the bottom")
+    eq(#M.swaps, 2, "one step at a time")
+    M.Fire("CHANNEL_UI_UPDATE")
+    M.Advance(3)
+    eq(#M.swaps, 2, "its own swaps don't set it off again")
+    ns.Send(ns.EncodeQuery(ns.Today() - 1, true), "CHANNEL", 3)
+    M.Advance(3)
+    eq(M.sent[#M.sent].target, 5, "messages queued for the old number go to the new one")
+end)
+
+test("the union channel moves down right after joining", function()
+    M.channels = { General = 1, World = 3 }
+    ns.Slash("share channel on")
+    eq(M.channels.SummonersUnion, 2, "took the gap")
+    M.Advance(8)
+    eq(M.channels.SummonersUnion, 3, "moved below world")
+    eq(M.channels.World, 2, "world moved up one")
+    local q = ns.DecodeMessage(M.sent[#M.sent].text)
+    eq(q and q.type, "Q", "still asks the channel for recent flags")
+    eq(M.sent[#M.sent].target, 3, "on its new number")
+end)
+
+test("the union channel stops at a gap and leaves channels alone when sharing is off", function()
+    M.channels = { General = 1, SummonersUnion = 2, World = 4 }
+    ns.db.settings.shareChannel = true
+    eq(ns.KeepUnionChannelLast(), 0, "no channel right below it")
+    eq(M.channels.World, 4, "world untouched")
+    M.channels = { General = 1, SummonersUnion = 2, World = 3 }
+    ns.db.settings.shareChannel = false
+    M.Fire("CHANNEL_UI_UPDATE")
+    M.Advance(3)
+    eq(#M.swaps, 0, "sharing off, nothing moved")
+    ns.db.settings.shareChannel = true
+    local swap = C_ChatInfo.SwapChatChannelsByChannelIndex
+    C_ChatInfo.SwapChatChannelsByChannelIndex = nil
+    M.Fire("CHANNEL_UI_UPDATE")
+    M.Advance(3)
+    C_ChatInfo.SwapChatChannelsByChannelIndex = swap
+    eq(M.channels.SummonersUnion, 2, "no swap function, nothing moved")
+end)
+
 test("the minimap button shows, hides, drags and clicks", function()
     local b = ns.MinimapButton()
     ok(b and b.shown, "created and shown at login")

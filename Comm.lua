@@ -164,6 +164,11 @@ local function currentBatch(text, seen)
     if #records > 0 then return PROTO .. SEP .. "B" .. SEP .. table.concat(records, RSEP) end
 end
 
+local function channelId()
+    local id = GetChannelName(ns.db.settings.channelName)
+    if id and id > 0 then return id end
+end
+
 local function pump()
     local item = table.remove(priority, 1) or table.remove(queue, 1)
     while not item and streams[1] do
@@ -181,7 +186,12 @@ local function pump()
         ticker = nil
         return
     end
-    pcall(C_ChatInfo.SendAddonMessage, PREFIX, item.text, item.chatType, item.target)
+    local target = item.target
+    if item.chatType == "CHANNEL" then
+        target = channelId()
+        if not target then return end
+    end
+    pcall(C_ChatInfo.SendAddonMessage, PREFIX, item.text, item.chatType, target)
 end
 
 local function startPump()
@@ -198,11 +208,6 @@ function ns.Send(text, chatType, target, urgent)
     lane[#lane + 1] = { text = text, chatType = chatType, target = target }
     startPump()
     return true
-end
-
-local function channelId()
-    local id = GetChannelName(ns.db.settings.channelName)
-    if id and id > 0 then return id end
 end
 
 function ns.GroupChannel()
@@ -618,14 +623,50 @@ function ns.LeaveUnionChannel()
     if channelId() and LeaveChannelByName then LeaveChannelByName(ns.db.settings.channelName) end
 end
 
+function ns.KeepUnionChannelLast()
+    if not ns.db or not sharingOn("CHANNEL") or not GetChannelList then return end
+    if not C_ChatInfo or not C_ChatInfo.SwapChatChannelsByChannelIndex then return end
+    local mine = channelId()
+    if not mine then return end
+    local taken = {}
+    local list = { GetChannelList() }
+    for i = 1, #list, 3 do
+        local id = list[i]
+        if not ns.IsSecret(id) and type(id) == "number" and id ~= mine then taken[id] = true end
+    end
+    local steps = 0
+    while taken[mine + 1] and steps < 20 do
+        C_ChatInfo.SwapChatChannelsByChannelIndex(mine, mine + 1)
+        mine = mine + 1
+        steps = steps + 1
+    end
+    return steps
+end
+
+local channelCheckDue = false
+local function checkChannelSoon()
+    if channelCheckDue then return end
+    channelCheckDue = true
+    C_Timer.After(2, function()
+        channelCheckDue = false
+        ns.KeepUnionChannelLast()
+    end)
+end
+
+ns.On("CHANNEL_UI_UPDATE", checkChannelSoon)
+ns.On("CHAT_MSG_CHANNEL_NOTICE", checkChannelSoon)
+
 function ns.JoinUnionChannel()
     local name = ns.db.settings.channelName
     if not channelId() and JoinChannelByName then JoinChannelByName(name) end
     C_Timer.After(5, function()
-        local id = channelId()
-        if not id then return end
+        if not channelId() then return end
         if ChatFrame_RemoveChannel and DEFAULT_CHAT_FRAME then ChatFrame_RemoveChannel(DEFAULT_CHAT_FRAME, name) end
-        ns.Send(ns.EncodeQuery(querySince(30), true), "CHANNEL", id)
+        ns.KeepUnionChannelLast()
+        C_Timer.After(1, function()
+            local id = channelId()
+            if id then ns.Send(ns.EncodeQuery(querySince(30), true), "CHANNEL", id) end
+        end)
     end)
 end
 

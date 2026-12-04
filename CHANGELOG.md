@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.0.0-beta2.5.5
+
+- The union channel now moves itself to the bottom of your channel list after it joins, so your other channels keep their numbers.
+
 ## v1.0.0-beta2.5.4
 
 - On WoW Forever, flagging or checking someone by first name finds the person you grouped with, so the flag is shared. If you grouped with two people with that first name, it asks which one.

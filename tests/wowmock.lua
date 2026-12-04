@@ -111,9 +111,34 @@ C_ChatInfo = {
     SendAddonMessage = function(prefix, text, chatType, target)
         table.insert(M.sent, { prefix = prefix, text = text, chatType = chatType, target = target })
     end,
+    SwapChatChannelsByChannelIndex = function(a, b)
+        table.insert(M.swaps, { a, b })
+        local na, nb
+        for name, id in pairs(M.channels) do
+            if id == a then na = name elseif id == b then nb = name end
+        end
+        if na then M.channels[na] = b end
+        if nb then M.channels[nb] = a end
+    end,
 }
 GetChannelName = function(name) if M.channels[name] then return M.channels[name] end return 0 end
-JoinChannelByName = function(name) M.channels[name] = 5 end
+GetChannelList = function()
+    local ids, names = {}, {}
+    for name, id in pairs(M.channels) do ids[#ids + 1] = id; names[id] = name end
+    table.sort(ids)
+    local out = {}
+    for _, id in ipairs(ids) do out[#out + 1] = id; out[#out + 1] = names[id]; out[#out + 1] = false end
+    return unpack(out)
+end
+function M.JoinChannel(name)
+    local used = {}
+    for _, id in pairs(M.channels) do used[id] = true end
+    local id = 1
+    while used[id] do id = id + 1 end
+    M.channels[name] = id
+    return id
+end
+JoinChannelByName = function(name) M.JoinChannel(name) end
 LeaveChannelByName = function(name) M.channels[name] = nil; table.insert(M.leftChannels, name) end
 IsInGuild = function() return true end
 
@@ -174,7 +199,7 @@ function M.Reset()
     M.sent, M.chat, M.alerts, M.popups, M.declined, M.tooltip = {}, {}, {}, {}, 0, {}
     M.units = { player = { name = "Mylock", guild = "The Union" } }
     M.inGroup, M.raid, M.instance = false, false, false
-    M.channels, M.leftChannels, M.openedCategory = {}, {}, nil
+    M.channels, M.leftChannels, M.openedCategory, M.swaps = { General = 1, Trade = 2, LocalDefense = 3, LookingForGroup = 4 }, {}, nil, {}
 end
 M.Reset()
 
