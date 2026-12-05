@@ -1,9 +1,10 @@
 local _, ns = ...
+local L = ns.L
 
 ns.REASONS = {
-    kick = "summon-kicked",
-    disband = "disbanded after summons",
-    manual = "flagged by hand",
+    kick = L["summon-kicked"],
+    disband = L["disbanded after summons"],
+    manual = L["flagged by hand"],
 }
 
 ns.MAX_INCIDENTS = 10
@@ -55,7 +56,7 @@ function ns.GroupedRecently(key, isGuild)
     return t ~= nil and time() - t <= ns.LIMITS.groupedDays * 86400
 end
 
-local PRIVATE_NOTE = " Only you will see it: you haven't been in a group with %s in the last %d days, so it isn't shared."
+local PRIVATE_NOTE = L[" Only you will see it: you haven't been in a group with %s in the last %d days, so it isn't shared."]
 
 function ns.FlagPlayer(key, rec, quiet)
     if not key then return end
@@ -68,7 +69,7 @@ function ns.FlagPlayer(key, rec, quiet)
     ns.Fire("FLAGS_CHANGED")
     if rec.source == "you" then ns.Fire("FLAG_ADDED", "P", key, r) end
     if not quiet then
-        local msg = ("Flagged %s%s."):format(r.name or key, r.guild and (" <" .. r.guild .. ">") or "")
+        local msg = (L["Flagged %s%s."]):format(r.name or key, r.guild and (" <" .. r.guild .. ">") or "")
         if r.private then msg = msg .. PRIVATE_NOTE:format("them", ns.LIMITS.groupedDays) end
         ns.Print(msg)
     end
@@ -86,8 +87,8 @@ function ns.FlagGuild(key, rec, quiet)
     ns.Fire("FLAGS_CHANGED")
     if rec.source == "you" then ns.Fire("FLAG_ADDED", "G", key, r) end
     if not quiet then
-        local msg = ("Flagged guild <%s>."):format(r.name or key)
-        if r.private then msg = msg .. PRIVATE_NOTE:format("a member", ns.LIMITS.groupedDays) end
+        local msg = (L["Flagged guild <%s>."]):format(r.name or key)
+        if r.private then msg = msg .. PRIVATE_NOTE:format(L["a member"], ns.LIMITS.groupedDays) end
         ns.Print(msg)
     end
     return r
@@ -165,7 +166,10 @@ function ns.Status(playerKey, guildKey)
     return s
 end
 
-local function plural(n, word) return n .. " " .. word .. (n == 1 and "" or "s") end
+local function plural(n, word)
+    if ns.LocalPlural then return ns.LocalPlural(n, word) end
+    return n .. " " .. word .. (n == 1 and "" or "s")
+end
 ns.Plural = plural
 
 function ns.ClassName(token)
@@ -194,17 +198,17 @@ end
 
 local function tally(total, members, mine)
     if mine and members == 1 then
-        return "reported only by you" .. (total > 1 and (" (" .. plural(total, "report") .. " in all)") or "")
+        return L["reported only by you"] .. (total > 1 and (" (" .. plural(total, "report") .. L[" in all)"]) or "")
     end
-    return ("reported by %s%s (%s in all)"):format(plural(members, "union member"),
-        mine and ", you included" or "", plural(total, "report"))
+    return (L["reported by %s%s (%s in all)"]):format(plural(members, "union member"),
+        mine and L[", you included"] or "", plural(total, "report"))
 end
 
 local function yours(p, name)
     local times = p.times or 1
-    return ("%s %s (%s%s)"):format(name and ("You reported " .. name) or "you reported them",
-        times > 1 and (times .. " times, last on " .. ns.TimeText(p.when)) or ("on " .. ns.TimeText(p.when)),
-        ns.REASONS[p.kind] or p.kind or "flagged", (p.summons or 0) > 0 and (", " .. p.summons .. " summons") or "")
+    return ("%s %s (%s%s)"):format(name and (L["You reported "] .. name) or L["you reported them"],
+        times > 1 and (times .. L[" times, last on "] .. ns.TimeText(p.when)) or (L["on "] .. ns.TimeText(p.when)),
+        ns.REASONS[p.kind] or p.kind or L["flagged"], (p.summons or 0) > 0 and (", " .. p.summons .. L[" summons"]) or "")
 end
 
 function ns.Describe(s, who)
@@ -213,7 +217,7 @@ function ns.Describe(s, who)
     if s.cPlayerShown then
         local total, members = s.cPlayerTotal or s.cPlayer, s.cPlayer
         if p then total, members = total + math.min(p.times or 1, cap), members + 1 end
-        parts[#parts + 1] = (who and (who .. " has been ") or "") .. tally(total, members, p ~= nil)
+        parts[#parts + 1] = (who and (who .. L[" has been "]) or "") .. tally(total, members, p ~= nil)
     end
     if p then parts[#parts + 1] = yours(p, #parts == 0 and who or nil) end
     if g or s.cGuildShown then
@@ -221,8 +225,8 @@ function ns.Describe(s, who)
         if s.cGuildShown then total, members = s.cGuildTotal or s.cGuild, s.cGuild end
         if g then total, members = total + math.min(g.times or 1, cap), members + 1 end
         local name = (g and g.name) or (s.cGuildLatest and s.cGuildLatest.n) or s.guildKey
-        local owner = (#parts == 0 and who) and (who .. "'s") or "their"
-        parts[#parts + 1] = ("%s guild <%s> has been %s"):format(owner, name, tally(total, members, g ~= nil))
+        local owner = (#parts == 0 and who) and (who .. L["'s"]) or L["their"]
+        parts[#parts + 1] = (L["%s guild <%s> has been %s"]):format(owner, name, tally(total, members, g ~= nil))
     end
     return table.concat(parts, "; ")
 end
@@ -240,11 +244,11 @@ ns.On("PARTY_INVITE_REQUEST", function(inviter)
     local key, display = ns.PlayerKey(inviter)
     local s = ns.Status(key)
     if not s.flagged then return end
-    ns.Alert(("Watch out: %s invited you to a group. %s."):format(display, ns.Describe(s, display)))
+    ns.Alert((L["Watch out: %s invited you to a group. %s."]):format(display, ns.Describe(s, display)))
     if ns.db.settings.autoDecline then
         DeclineGroup()
         if StaticPopup_Hide then StaticPopup_Hide("PARTY_INVITE") end
-        ns.Print("Invite declined automatically (/su set autodecline off to stop this).")
+        ns.Print(L["Invite declined automatically (/su set autodecline off to stop this)."])
     end
 end)
 
@@ -265,8 +269,8 @@ local function scanGroup()
             if personal or (guildOnly and not warnedGuilds[gkey]) then
                 warnedPlayers[key] = true
                 if gkey then warnedGuilds[gkey] = true end
-                local lead = UnitIsGroupLeader(unit) and " (group leader)" or ""
-                ns.Alert(("Watch out: %s%s is in your group. %s."):format(display, lead, ns.Describe(s, display)))
+                local lead = UnitIsGroupLeader(unit) and L[" (group leader)"] or ""
+                ns.Alert((L["Watch out: %s%s is in your group. %s."]):format(display, lead, ns.Describe(s, display)))
             end
         end
     end
@@ -338,7 +342,7 @@ function ns.Prune()
             end
         end
         if flagsRemoved > 0 then
-            ns.Print(("Forgot %d flag(s) older than %d days (/su set flagexpiry 0 keeps them forever)."):format(flagsRemoved, days))
+            ns.Print((L["Forgot %d flag(s) older than %d days (/su set flagexpiry 0 keeps them forever)."]):format(flagsRemoved, days))
         end
     end
     if reportsRemoved > 0 or flagsRemoved > 0 then ns.Fire("FLAGS_CHANGED") end
@@ -374,7 +378,7 @@ local function resolvePlayer(rest, exact)
         if #matches > 1 then
             local names = {}
             for i, m in ipairs(matches) do names[i] = m[2] end
-            ns.Print(("You've grouped with more than one %s: %s. Which one? Type it as First-Last."):format(
+            ns.Print((L["You've grouped with more than one %s: %s. Which one? Type it as First-Last."]):format(
                 display, table.concat(names, ", ")))
             return false
         elseif #matches == 1 then
@@ -436,7 +440,7 @@ function ns.SlashFlag(rest)
     local key, display, gk, gn, reason = resolvePlayer(rest)
     if key == false then return end
     if not key then
-        ns.Print("Usage: /su flag <name> [reason], or target the player first. Two part names go as First-Last.")
+        ns.Print(L["Usage: /su flag <name> [reason], or target the player first. Two part names go as First-Last."])
         return
     end
     ns.FlagByHand(key, display, gk, gn, reason)
@@ -445,7 +449,7 @@ end
 function ns.SlashFlagGuild(rest)
     local gk, gn = resolveGuild(rest)
     if not gk then
-        ns.Print("Usage: /su flagguild <guild name>, or target a member of the guild.")
+        ns.Print(L["Usage: /su flagguild <guild name>, or target a member of the guild."])
         return
     end
     ns.FlagGuildByHand(gk, gn)
@@ -455,9 +459,9 @@ function ns.SlashUnflag(rest)
     local key, display = resolvePlayer(rest, true)
     if key == false then return end
     if key and ns.UnflagPlayer(key) then
-        ns.Print("Removed your flag on " .. display .. ".")
+        ns.Print(L["Removed your flag on "] .. display .. ".")
     else
-        ns.Print("You haven't flagged that player.")
+        ns.Print(L["You haven't flagged that player."])
     end
 end
 
@@ -467,11 +471,11 @@ function ns.SlashUnflagGuild(rest)
     if gk and not rest:find("@", 1, true) then gk, many = guildOnAnyRealm(gk) end
     local rec = gk and ns.db.guilds[gk]
     if rec and ns.UnflagGuild(gk) then
-        ns.Print("Removed your flag on <" .. (rec.name or gn) .. ">.")
+        ns.Print(L["Removed your flag on <"] .. (rec.name or gn) .. ">.")
     elseif many then
-        ns.Print("You flagged that guild name on more than one realm. Add the realm: /su unflagguild Guild@Realm")
+        ns.Print(L["You flagged that guild name on more than one realm. Add the realm: /su unflagguild Guild@Realm"])
     else
-        ns.Print("You haven't flagged that guild.")
+        ns.Print(L["You haven't flagged that guild."])
     end
 end
 
@@ -479,25 +483,25 @@ function ns.SlashCheck(rest)
     local key, display, gk = resolvePlayer(rest, true)
     if key == false then return end
     if not key then
-        ns.Print("Usage: /su check <name>, or target the player first.")
+        ns.Print(L["Usage: /su check <name>, or target the player first."])
         return
     end
     local s = ns.Status(key, gk)
     if s.flagged then
         ns.Print(ns.Describe(s, display) .. ".")
         local why = s.player and (s.player.reason or s.player.note)
-        if why then ns.Print("  Your reason: " .. why) end
+        if why then ns.Print(L["  Your reason: "] .. why) end
         local classes = ns.ReporterClasses("players", key)
-        if classes then ns.Print("  Reported by: " .. classes .. ".") end
+        if classes then ns.Print(L["  Reported by: "] .. classes .. ".") end
         if (s.cPlayerRelayed or 0) > 0 then
-            ns.Print(("  %d of the union reports were passed on by other members rather than sent by the reporter."):format(s.cPlayerRelayed))
+            ns.Print((L["  %d of the union reports were passed on by other members rather than sent by the reporter."]):format(s.cPlayerRelayed))
         end
-        if s.player and s.player.private then ns.Print("  Your flag on them is private (you hadn't grouped with them).") end
+        if s.player and s.player.private then ns.Print(L["  Your flag on them is private (you hadn't grouped with them)."]) end
     elseif (s.cPlayer or 0) > 0 or (s.cGuild or 0) > 0 then
-        ns.Print(("%s: %d report(s) on them and %d on their guild, not enough yet (%d people you know, or %d in all)."):format(
+        ns.Print((L["%s: %d report(s) on them and %d on their guild, not enough yet (%d people you know, or %d in all)."]):format(
             display, s.cPlayer or 0, s.cGuild or 0, ns.db.settings.communityThreshold, ns.db.settings.strangerThreshold))
     else
-        ns.Print(display .. " isn't flagged.")
+        ns.Print(display .. L[" isn't flagged."])
     end
 end
 
@@ -505,16 +509,16 @@ function ns.SlashList()
     local list = {}
     for key, r in pairs(ns.db.players) do list[#list + 1] = { r.when or 0, ("%s%s - %s, %s"):format(r.name or key,
         r.guild and (" <" .. r.guild .. ">") or "", ns.REASONS[r.kind] or r.kind or "", ns.TimeText(r.when)) } end
-    for key, r in pairs(ns.db.guilds) do list[#list + 1] = { r.when or 0, ("guild <%s> - %s, %s"):format(r.name or key,
+    for key, r in pairs(ns.db.guilds) do list[#list + 1] = { r.when or 0, (L["guild <%s> - %s, %s"]):format(r.name or key,
         ns.REASONS[r.kind] or r.kind or "", ns.TimeText(r.when)) } end
     table.sort(list, function(a, b) return a[1] > b[1] end)
     if #list == 0 then
-        ns.Print("You haven't flagged anyone yet.")
+        ns.Print(L["You haven't flagged anyone yet."])
         return
     end
-    ns.Print(("%d flag(s), newest first:"):format(#list))
+    ns.Print((L["%d flag(s), newest first:"]):format(#list))
     for i = 1, math.min(#list, 15) do ns.Print("  " .. list[i][2]) end
-    if #list > 15 then ns.Print("  ...open /su for the full list.") end
+    if #list > 15 then ns.Print(L["  ...open /su for the full list."]) end
 end
 
 function ns.ImportText(text)
@@ -536,36 +540,37 @@ function ns.ImportText(text)
 end
 
 local REPORT_TIPS = {
-    "How to report: right-click their name or portrait, choose Report, pick the closest category and paste the lines above in the comment.",
-    "Code of Conduct: https://us.support.blizzard.com/en/help/article/42673",
-    "How to report a player: https://battle.net/support/article/99516",
-    "Only report what you saw yourself. Blizzard penalizes false reports.",
+    L["How to report: right-click their name or portrait, choose Report, pick the closest category and paste the lines above in the comment."],
+    L["Code of Conduct: https://us.support.blizzard.com/en/help/article/42673"],
+    L["How to report a player: https://battle.net/support/article/99516"],
+    L["Only report what you saw yourself. Blizzard penalizes false reports."],
 }
 
 local function incidentLine(inc)
     local n = tonumber(inc.summons) or 0
-    local what = inc.kind == "disband" and "disbanded the group" or "removed me from the group"
+    local what = inc.kind == "disband" and L["disbanded the group"] or L["removed me from the group"]
     local later = ""
     if tonumber(inc.lastSummon) and tonumber(inc.when) then
         local mins = math.max(0, math.floor((inc.when - inc.lastSummon) / 60))
-        later = mins == 0 and " less than a minute later" or (" " .. mins .. " min later")
+        later = mins == 0 and L[" less than a minute later"] or (" " .. mins .. L[" min later"])
     end
     local zone = (inc.zone and inc.zone ~= "") and (" " .. inc.zone) or ""
-    return ("%s%s: I summoned %s for them, then they %s%s."):format(
+    if ns.LocalIncident then return ns.LocalIncident(inc, n, later, zone) end
+    return (L["%s%s: I summoned %s for them, then they %s%s."]):format(
         ns.TimeText(inc.when), zone, plural(n, "player"), what, later)
 end
 
 function ns.ReportDraft(key)
     local r = key and ns.db.players[key]
-    if not r then return nil, "You haven't flagged them." end
+    if not r then return nil, L["You haven't flagged them."] end
     local list = type(r.incidents) == "table" and r.incidents or {}
     if #list == 0 then
         if r.source ~= "you" then
-            return nil, "This flag came from other players, so there's nothing you saw yourself to report."
+            return nil, L["This flag came from other players, so there's nothing you saw yourself to report."]
         end
-        return nil, "You flagged them by hand, so there's no recorded summon-kick to report. Only kicks the addon saw after your summons can be drafted."
+        return nil, L["You flagged them by hand, so there's no recorded summon-kick to report. Only kicks the addon saw after your summons can be drafted."]
     end
-    local lines = { "Summon-kicking: " .. (r.name or key) }
+    local lines = { L["Summon-kicking: "] .. (r.name or key) }
     for i = #list, math.max(1, #list - 4), -1 do lines[#lines + 1] = incidentLine(list[i]) end
     lines[#lines + 1] = ""
     for _, tip in ipairs(REPORT_TIPS) do lines[#lines + 1] = tip end
@@ -591,7 +596,7 @@ function ns.SlashReport(rest)
     local key, display = resolvePlayer(rest, true)
     if key == false then return end
     if not key then
-        ns.Print("Usage: /su report <name>, or target the player first.")
+        ns.Print(L["Usage: /su report <name>, or target the player first."])
         return
     end
     ns.ShowReportFor(key, display)

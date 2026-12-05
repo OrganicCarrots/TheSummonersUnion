@@ -1,27 +1,28 @@
 local _, ns = ...
+local L = ns.L
 
 local function flagFromPrompt(d, withGuild)
     if d.test then
-        ns.Print("That was a preview; nothing was flagged.")
+        ns.Print(L["That was a preview; nothing was flagged."])
         return
     end
-    local note = (#(d.targets or {}) > 0) and ("summoned " .. table.concat(d.targets, ", ")) or nil
+    local note = (#(d.targets or {}) > 0) and (L["summoned "] .. table.concat(d.targets, ", ")) or nil
     ns.FlagPlayer(d.key, { name = d.name, guildKey = d.guildKey, guild = d.guild, summons = d.summons,
         zone = d.zone, kind = d.kind, note = note, source = "you",
         incident = { when = d.at or time(), zone = d.zone, summons = d.summons, kind = d.kind, lastSummon = d.lastSummon,
             summoned = { unpack(d.targets or {}) } } })
     if withGuild and d.guildKey then
         ns.FlagGuild(d.guildKey, { name = d.guild, summons = d.summons, zone = d.zone, kind = d.kind,
-            note = "leader " .. (d.name or d.key), source = "you" })
+            note = L["leader "] .. (d.name or d.key), source = "you" })
     end
 end
 
 StaticPopupDialogs["SUMMONERSUNION_CHANNEL"] = {
-    text = "The Summoners Union works best when you join the union channel: reports then reach every union member on your realm, not just your guild and groups.\n\nIt's a hidden channel, nothing shows in your chat. Join it now? You can change this any time in the options.",
-    button1 = "Join channel",
-    button2 = "Not now",
+    text = L["The Summoners Union works best when you join the union channel: reports then reach every union member on your realm, not just your guild and groups.\n\nIt's a hidden channel, nothing shows in your chat. Join it now? You can change this any time in the options."],
+    button1 = L["Join channel"],
+    button2 = L["Not now"],
     OnAccept = function() ns.Slash("share channel on") end,
-    OnCancel = function() ns.Print("No problem. If you change your mind: /su share channel on, or the options panel.") end,
+    OnCancel = function() ns.Print(L["No problem. If you change your mind: /su share channel on, or the options panel."]) end,
     timeout = 0,
     whileDead = true,
     hideOnEscape = true,
@@ -38,9 +39,9 @@ ns.OnReady(function() C_Timer.After(20, ns.SuggestChannel) end)
 
 StaticPopupDialogs["SUMMONERSUNION_KICKED"] = {
     text = "%s",
-    button1 = "Flag player",
-    button2 = "Not now",
-    button3 = "Player + guild",
+    button1 = L["Flag player"],
+    button2 = L["Not now"],
+    button3 = L["Player + guild"],
     OnAccept = function(_, data) flagFromPrompt(data, false) end,
     OnAlt = function(_, data) flagFromPrompt(data, true) end,
     timeout = 0,
@@ -51,13 +52,17 @@ StaticPopupDialogs["SUMMONERSUNION_KICKED"] = {
 }
 
 function ns.ShowKickPrompt(d)
-    StaticPopupDialogs.SUMMONERSUNION_KICKED.button3 = d.guildKey and "Player + guild" or nil
+    StaticPopupDialogs.SUMMONERSUNION_KICKED.button3 = d.guildKey and L["Player + guild"] or nil
+    if ns.LocalKickPrompt then
+        StaticPopup_Show("SUMMONERSUNION_KICKED", ns.LocalKickPrompt(d), nil, d)
+        return
+    end
     local mins = math.max(0, math.floor((time() - (d.lastSummon or time())) / 60))
-    local how = d.kind == "kick" and "removed you from the group" or "disbanded the group"
-    local text = ("%s%s %s%s %s after your last summon.\n\nYou cast %d summon%s for them. Flag them as a summon-kicker?"):format(
+    local how = d.kind == "kick" and L["removed you from the group"] or L["disbanded the group"]
+    local text = (L["%s%s %s%s %s after your last summon.\n\nYou cast %d summon%s for them. Flag them as a summon-kicker?"]):format(
         d.name, d.guild and (" <" .. d.guild .. ">") or "", how,
-        (d.zone and d.zone ~= "") and (" in " .. d.zone) or "",
-        mins < 1 and "less than a minute" or (mins .. " minute" .. (mins == 1 and "" or "s")),
+        (d.zone and d.zone ~= "") and (L[" in "] .. d.zone) or "",
+        mins < 1 and L["less than a minute"] or (mins .. L[" minute"] .. (mins == 1 and "" or "s")),
         d.summons or 0, (d.summons or 0) == 1 and "" or "s")
     StaticPopup_Show("SUMMONERSUNION_KICKED", text, nil, d)
 end
@@ -92,20 +97,20 @@ local function rowText(it)
         local l = it.latest
         local name = (it.bucket == "guilds" and ("<" .. (l.n or it.key) .. ">")) or (l.n or it.key)
         if it.bucket == "players" and l.gn then name = name .. " |cffaaaaaa<" .. l.gn .. ">|r" end
-        local state = it.shown and "|cffff5050warning|r" or "|cff999999below threshold|r"
+        local state = it.shown and L["|cffff5050warning|r"] or L["|cff999999below threshold|r"]
         local classes = ns.ReporterClasses(it.bucket, it.key)
-        return name, ("%dx by %s%s, %s"):format(it.total or it.n, ns.Plural(it.n, "member"),
+        return name, (L["%dx by %s%s, %s"]):format(it.total or it.n, ns.Plural(it.n, "member"),
             classes and (" (" .. classes .. ")") or "", state), ns.DayText(l.d)
     end
     local r = it.rec
     local name = r.name or it.key
     if it.list == "guilds" then name = "<" .. name .. ">" elseif r.guild then name = name .. " |cffaaaaaa<" .. r.guild .. ">|r" end
     local what = ns.REASONS[r.kind] or r.kind or ""
-    if r.class then what = what .. " as " .. ns.ClassName(r.class) end
-    if (r.summons or 0) > 0 then what = what .. ", " .. r.summons .. " summons" end
+    if r.class then what = what .. L[" as "] .. ns.ClassName(r.class) end
+    if (r.summons or 0) > 0 then what = what .. ", " .. r.summons .. L[" summons"] end
     if (r.times or 1) > 1 then what = what .. ", x" .. r.times end
-    if r.source == "import" then what = what .. " (imported)" end
-    if r.private then what = what .. " (private)" end
+    if r.source == "import" then what = what .. L[" (imported)"] end
+    if r.private then what = what .. L[" (private)"] end
     local why = r.reason or r.note
     if why and ns.db.settings.showReasons then what = what .. ' |cffaaaaaa"' .. why:gsub("|", "||") .. '"|r' end
     return name, what, ns.TimeText(r.when)
@@ -130,10 +135,10 @@ local function refresh()
         end
     end
     local communityN = ns.Count(ns.db.community.players) + ns.Count(ns.db.community.guilds)
-    frame.summary:SetText(("Your flags: %d players, %d guilds   Community reports: %d"):format(
+    frame.summary:SetText((L["Your flags: %d players, %d guilds   Community reports: %d"]):format(
         ns.Count(ns.db.players), ns.Count(ns.db.guilds), communityN))
-    frame.page:SetText(#items > ROWS and ("%d-%d of %d, scroll for more"):format(offset + 1, math.min(offset + ROWS, #items), #items)
-        or (#items == 0 and "Nothing here yet." or ""))
+    frame.page:SetText(#items > ROWS and (L["%d-%d of %d, scroll for more"]):format(offset + 1, math.min(offset + ROWS, #items), #items)
+        or (#items == 0 and L["Nothing here yet."] or ""))
 end
 
 local function button(parent, text, w, onClick)
@@ -155,7 +160,7 @@ end
 
 local function build()
     frame = CreateFrame("Frame", "SummonersUnionFrame", UIParent, "BasicFrameTemplateWithInset")
-    frame:SetSize(640, 420)
+    frame:SetSize(800, 450)
     frame:SetPoint("CENTER")
     frame:SetFrameStrata("DIALOG")
     frame:Hide()
@@ -166,7 +171,7 @@ local function build()
     title:SetPoint("TOP", 0, -6)
     title:SetText(ns.TITLE)
 
-    local tabs = { { "all", "All" }, { "players", "Players" }, { "guilds", "Guilds" }, { "community", "Community" } }
+    local tabs = { { "all", L["All"] }, { "players", L["Players"] }, { "guilds", L["Guilds"] }, { "community", L["Community"] } }
     for i, t in ipairs(tabs) do
         local b = button(frame, t[2], 100, function()
             tab, offset = t[1], 0
@@ -182,29 +187,29 @@ local function build()
         refresh()
     end)
     frame.page = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    frame.page:SetPoint("TOPRIGHT", -16, -36)
+    frame.page:SetPoint("TOPRIGHT", -16, -62)
 
     for i = 1, ROWS do
         local row = CreateFrame("Frame", nil, frame)
-        row:SetSize(604, ROW_H)
-        row:SetPoint("TOPLEFT", 18, -60 - (i - 1) * ROW_H)
+        row:SetSize(764, ROW_H)
+        row:SetPoint("TOPLEFT", 18, -84 - (i - 1) * ROW_H)
         row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         row.name:SetPoint("LEFT", 0, 0)
         row.name:SetWidth(190)
         row.name:SetJustifyH("LEFT")
         row.what = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         row.what:SetPoint("LEFT", 195, 0)
-        row.what:SetWidth(285)
+        row.what:SetWidth(400)
         row.what:SetJustifyH("LEFT")
         row.what:SetWordWrap(false)
         row.date = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        row.date:SetPoint("LEFT", 484, 0)
-        row.date:SetWidth(62)
+        row.date:SetPoint("LEFT", 600, 0)
+        row.date:SetWidth(76)
         row.date:SetJustifyH("LEFT")
         row.remove = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        row.remove:SetSize(54, 18)
+        row.remove:SetSize(80, 18)
         row.remove:SetPoint("RIGHT", 0, 0)
-        row.remove:SetText("Remove")
+        row.remove:SetText(L["Remove"])
         row.remove:SetScript("OnClick", function()
             local it = row.item
             if not it then return end
@@ -213,10 +218,11 @@ local function build()
         row:EnableMouse(true)
         row:SetScript("OnEnter", function(self)
             local why = self.item and self.item.rec and (self.item.rec.reason or self.item.rec.note)
-            if not why then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine(self.name:GetText(), 1, 1, 1)
-            GameTooltip:AddLine((why:gsub("|", "||")), nil, nil, nil, true)
+            GameTooltip:AddLine(self.what:GetText(), nil, nil, nil, true)
+            GameTooltip:AddLine(self.date:GetText(), 0.7, 0.7, 0.7)
+            if why then GameTooltip:AddLine((why:gsub("|", "||")), nil, nil, nil, true) end
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -224,13 +230,16 @@ local function build()
     end
 
     frame.summary = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    frame.summary:SetPoint("BOTTOMLEFT", 16, 18)
-    button(frame, "Import", 80, function() ns.ShowImport() end):SetPoint("BOTTOMRIGHT", -14, 12)
-    button(frame, "Export", 80, function() ns.ShowExport() end):SetPoint("BOTTOMRIGHT", -98, 12)
-    button(frame, "Options", 80, function()
+    frame.summary:SetPoint("BOTTOMLEFT", 16, 44)
+    frame.summary:SetWidth(768)
+    frame.summary:SetJustifyH("LEFT")
+    frame.summary:SetWordWrap(true)
+    button(frame, L["Import"], 95, function() ns.ShowImport() end):SetPoint("BOTTOMRIGHT", -14, 12)
+    button(frame, L["Export"], 95, function() ns.ShowExport() end):SetPoint("BOTTOMRIGHT", -115, 12)
+    button(frame, L["Options"], 95, function()
         frame:Hide()
         ns.OpenOptions()
-    end):SetPoint("BOTTOMRIGHT", -182, 12)
+    end):SetPoint("BOTTOMRIGHT", -216, 12)
 
     ns.Listen("FLAGS_CHANGED", refresh)
 end
@@ -284,7 +293,7 @@ local function buildBox()
 
     box.hint = area:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     box.hint:SetPoint("CENTER")
-    box.hint:SetText("Click here, then press Ctrl+V to paste")
+    box.hint:SetText(L["Click here, then press Ctrl+V to paste"])
     local function updateHint()
         if eb:GetText() == "" then box.hint:Show() else box.hint:Hide() end
     end
@@ -294,17 +303,17 @@ local function buildBox()
     area:SetScript("OnMouseDown", focus)
     sf:SetScript("OnMouseDown", focus)
 
-    box.action = button(box, "Close", 100, function() box:Hide() end)
+    box.action = button(box, L["Close"], 100, function() box:Hide() end)
     box.action:SetPoint("BOTTOMRIGHT", -14, 12)
 end
 
 function ns.ShowExport()
     if not box then buildBox() end
-    box.title:SetText("Export your flags")
-    box.help:SetText("Press Ctrl+C to copy, then share it. Others paste it into /su import. Imported flags stay theirs to remove.")
+    box.title:SetText(L["Export your flags"])
+    box.help:SetText(L["Press Ctrl+C to copy, then share it. Others paste it into /su import. Imported flags stay theirs to remove."])
     box.edit:SetText(ns.Export(ns.db))
     box.updateHint()
-    box.action:SetText("Close")
+    box.action:SetText(L["Close"])
     box.action:SetScript("OnClick", function() box:Hide() end)
     box:Show()
     box.edit:SetFocus()
@@ -313,18 +322,18 @@ end
 
 function ns.ShowImport()
     if not box then buildBox() end
-    box.title:SetText("Import flags")
-    box.help:SetText("Paste a Summoners Union export below (Ctrl+V), then press Import. Flags you already have are kept as they are.")
+    box.title:SetText(L["Import flags"])
+    box.help:SetText(L["Paste a Summoners Union export below (Ctrl+V), then press Import. Flags you already have are kept as they are."])
     box.edit:SetText("")
     box.updateHint()
-    box.action:SetText("Import")
+    box.action:SetText(L["Import"])
     box.action:SetScript("OnClick", function()
         local ok, res = ns.ImportText(box.edit:GetText())
         if ok then
-            ns.Print(("Imported %d player and %d guild flag(s); %d you already had."):format(res.players, res.guilds, res.skipped))
+            ns.Print((L["Imported %d player and %d guild flag(s); %d you already had."]):format(res.players, res.guilds, res.skipped))
             box:Hide()
         else
-            ns.Print("|cffff5050Import failed:|r " .. tostring(res) .. ".")
+            ns.Print(L["|cffff5050Import failed:|r "] .. tostring(res) .. ".")
         end
     end)
     box:Show()
@@ -333,11 +342,11 @@ end
 
 function ns.ShowReportDraft(name, text)
     if not box then buildBox() end
-    box.title:SetText("Report draft for " .. name)
-    box.help:SetText("Press Ctrl+C to copy, then paste it into Blizzard's report window. Nothing is sent from here.")
+    box.title:SetText(L["Report draft for "] .. name)
+    box.help:SetText(L["Press Ctrl+C to copy, then paste it into Blizzard's report window. Nothing is sent from here."])
     box.edit:SetText(text)
     box.updateHint()
-    box.action:SetText("Close")
+    box.action:SetText(L["Close"])
     box.action:SetScript("OnClick", function() box:Hide() end)
     box:Show()
     box.edit:SetFocus()

@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 local ICON = "Interface\\Icons\\Spell_Shadow_Twilight"
 local EDGE = 5
@@ -16,15 +17,15 @@ function ns.FillTooltip(tt, draggable)
         end
     end
     local function counts(p, g) return ns.Plural(p, "player") .. ", " .. ns.Plural(g, "guild") end
-    tt:AddLine("Your flags: " .. counts(ns.Count(ns.db.players), ns.Count(ns.db.guilds)), 1, 1, 1)
-    tt:AddLine("Flagged by other members: " .. counts(others.players, others.guilds), 1, 1, 1)
+    tt:AddLine(L["Your flags: "] .. counts(ns.Count(ns.db.players), ns.Count(ns.db.guilds)), 1, 1, 1)
+    tt:AddLine(L["Flagged by other members: "] .. counts(others.players, others.guilds), 1, 1, 1)
     tt:AddLine(" ")
-    tt:AddLine("Left-click: open the list", 0.7, 0.7, 0.7)
-    tt:AddLine("Right-click: options", 0.7, 0.7, 0.7)
-    if draggable then tt:AddLine("Drag: move this button", 0.7, 0.7, 0.7) end
+    tt:AddLine(L["Left-click: open the list"], 0.7, 0.7, 0.7)
+    tt:AddLine(L["Right-click: options"], 0.7, 0.7, 0.7)
+    if draggable then tt:AddLine(L["Drag: move this button"], 0.7, 0.7, 0.7) end
     if not ns.db.settings.shareChannel then
         tt:AddLine(" ")
-        tt:AddLine("Tip: join the union channel (/su share channel on) so reports reach every union member on your realm.", 1, 0.82, 0, true)
+        tt:AddLine(L["Tip: join the union channel (/su share channel on) so reports reach every union member on your realm."], 1, 0.82, 0, true)
     end
 end
 

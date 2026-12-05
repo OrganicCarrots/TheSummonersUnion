@@ -1,6 +1,7 @@
 ## Interface: 11509, 16001, 20506, 50504, 120105
 ## Title: The Summoners Union
 ## Notes: Flags players and guilds who invite a warlock to summon the group, then kick them.
+## Notes-deDE: Markiert Spieler und Gilden, die Hexenmeister zum Beschwören einladen und danach hinauswerfen.
 ## Author: OrganicCarrots
 ## Version: @project-version@
 ## SavedVariables: SummonersUnionDB
@@ -10,6 +11,9 @@
 ## AddonCompartmentFunc: SummonersUnion_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: SummonersUnion_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: SummonersUnion_OnAddonCompartmentLeave
+
+Locales/enUS.lua
+Locales/deDE.lua
 
 Core.lua
 Serialize.lua
