@@ -1,4 +1,5 @@
 local ADDON, ns = ...
+local L = ns.L
 
 ns.ADDON = ADDON
 ns.TITLE = "The Summoners Union"
@@ -320,21 +321,21 @@ function ns.ResetSettings()
 end
 
 local HELP = {
-    "/su - open the union list",
-    "/su options - open the options panel",
-    "/su flag [name] [reason] - flag a player (your target if no name)",
-    "/su flagguild [guild] - flag a guild (your target's guild if none)",
-    "/su unflag <name>  |  /su unflagguild <guild>",
-    "/su check [name] - look a player up",
-    "/su report [name] - draft a Blizzard report from the summon-kicks you saw",
-    "/su list - print your flags to chat",
-    "/su export  |  /su import - share lists as text",
-    "/su share guild|group|channel on|off - /su share channel on is recommended",
-    "/su distrust <name>  |  /su trust <name> - ignore or restore a reporter",
-    "/su purge all|channel|relays|since <hours> - clear other people's reports, yours stay",
-    "/su set <option> <value> - type /su set to list the options",
-    "/su minimap - show or hide the minimap button",
-    "/su test - preview the prompt you get after a summon-kick",
+    L["/su - open the union list"],
+    L["/su options - open the options panel"],
+    L["/su flag [name] [reason] - flag a player (your target if no name)"],
+    L["/su flagguild [guild] - flag a guild (your target's guild if none)"],
+    L["/su unflag <name>  |  /su unflagguild <guild>"],
+    L["/su check [name] - look a player up"],
+    L["/su report [name] - draft a Blizzard report from the summon-kicks you saw"],
+    L["/su list - print your flags to chat"],
+    L["/su export  |  /su import - share lists as text"],
+    L["/su share guild|group|channel on|off - /su share channel on is recommended"],
+    L["/su distrust <name>  |  /su trust <name> - ignore or restore a reporter"],
+    L["/su purge all|channel|relays|since <hours> - clear other people's reports, yours stay"],
+    L["/su set <option> <value> - type /su set to list the options"],
+    L["/su minimap - show or hide the minimap button"],
+    L["/su test - preview the prompt you get after a summon-kick"],
 }
 
 local function onoff(v)
@@ -348,13 +349,13 @@ local function setCommand(rest)
     local opt, val = rest:lower():match("^(%S+)%s*(%S*)$")
     if opt == "strangers" and onoff(val) ~= nil then
         ns.SetSetting("countStrangers", onoff(val))
-        ns.Print(ns.db.settings.countStrangers and "Reports from strangers count again."
-            or "Reports from strangers are ignored now. Only people you know can get someone flagged for you.")
+        ns.Print(ns.db.settings.countStrangers and L["Reports from strangers count again."]
+            or L["Reports from strangers are ignored now. Only people you know can get someone flagged for you."])
         return
     end
     local def = SETTINGS[opt or ""]
     if not def then
-        ns.Print("Options: " .. table.concat(SETTING_NAMES, ", ") .. ". Or use /su options.")
+        ns.Print(L["Options: "] .. table.concat(SETTING_NAMES, ", ") .. L[". Or use /su options."])
         return
     end
     local field, kind, lo, hi = def[1], def[2], def[3], def[4]
@@ -366,13 +367,13 @@ local function setCommand(rest)
         v = onoff(val)
     end
     if v == nil then
-        ns.Print(("%s is %s."):format(opt, tostring(ns.db.settings[field])))
+        ns.Print((L["%s is %s."]):format(opt, tostring(ns.db.settings[field])))
         return
     end
     ns.SetSetting(field, v)
-    ns.Print(("%s set to %s."):format(opt, tostring(v)))
+    ns.Print((L["%s set to %s."]):format(opt, tostring(v)))
     if field == "flagExpiryDays" and v > 0 then
-        ns.Print(("Flags older than %d days will be forgotten the next time you log in or /reload."):format(v))
+        ns.Print((L["Flags older than %d days will be forgotten the next time you log in or /reload."]):format(v))
     end
 end
 
@@ -409,20 +410,20 @@ function ns.Slash(msg)
         local field = ({ guild = "shareGuild", group = "shareGroup", channel = "shareChannel" })[scope or ""]
         local on = onoff(val)
         if not field or on == nil then
-            ns.Print("Usage: /su share guild|group|channel on|off")
+            ns.Print(L["Usage: /su share guild|group|channel on|off"])
             return
         end
         ns.SetSetting(field, on)
         if field == "shareChannel" then
-            ns.Print(on and "Joined the union channel. Reports now reach every union member on your realm, not just your guild and groups."
-                or "Left the union channel. You'll only share with your guild and groups. /su share channel on to rejoin.")
+            ns.Print(on and L["Joined the union channel. Reports now reach every union member on your realm, not just your guild and groups."]
+                or L["Left the union channel. You'll only share with your guild and groups. /su share channel on to rejoin."])
         else
-            ns.Print(("Sharing with %s is now %s."):format(scope, on and "on" or "off"))
+            ns.Print((L["Sharing with %s is now %s."]):format(scope, on and "on" or "off"))
         end
     elseif cmd == "distrust" or cmd == "trust" then
         local key, display = ns.PlayerKey(rest)
         if not key then
-            ns.Print("Usage: /su " .. cmd .. " <name>")
+            ns.Print(L["Usage: /su "] .. cmd .. L[" <name>"])
             return
         end
         ns.db.distrust[key] = (cmd == "distrust") or nil
@@ -432,8 +433,8 @@ function ns.Slash(msg)
             end
         end
         ns.Fire("FLAGS_CHANGED")
-        ns.Print(cmd == "distrust" and ("Ignoring everything %s reports or passes on."):format(display)
-            or ("%s's reports count again."):format(display))
+        ns.Print(cmd == "distrust" and (L["Ignoring everything %s reports or passes on."]):format(display)
+            or (L["%s's reports count again."]):format(display))
     elseif cmd == "purge" then
         ns.SlashPurge(rest)
     elseif cmd == "set" then
@@ -442,7 +443,7 @@ function ns.Slash(msg)
         local on = onoff(rest)
         if on == nil then on = not ns.db.settings.showMinimap end
         ns.SetSetting("showMinimap", on)
-        ns.Print(on and "Minimap button shown." or "Minimap button hidden. /su minimap brings it back.")
+        ns.Print(on and L["Minimap button shown."] or L["Minimap button hidden. /su minimap brings it back."])
     elseif cmd == "test" then
         ns.ShowKickPrompt({
             key = "example-realm", name = "Example-Realm", guildKey = "example guild@realm", guild = "Example Guild",
@@ -450,7 +451,7 @@ function ns.Slash(msg)
             lastSummon = time() - 120, targets = { "Someone", "Someoneelse" }, test = true,
         })
     else
-        ns.Print("Unknown command. Type /su help.")
+        ns.Print(L["Unknown command. Type /su help."])
     end
 end
 

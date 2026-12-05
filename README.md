@@ -133,3 +133,10 @@ Summon kicking is mostly a Classic thing but it runs everywhere.
 If you like it and want to say thanks: https://buymeacoffee.com/organiccarrots
 
 MIT licensed. Not affiliated with Blizzard.
+
+## Languages
+
+English is the base language (`Locales/enUS.lua`). German WoW clients automatically
+load `Locales/deDE.lua`. Missing translations fall back to English. Addon names,
+slash command keywords, saved-variable keys and communication formats are unchanged.
+User-entered reasons and existing saved notes are preserved as written.

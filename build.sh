@@ -7,6 +7,7 @@ out="dist/TheSummonersUnion-$version.zip"
 tmp=$(mktemp -d)
 mkdir "$tmp/TheSummonersUnion"
 cp TheSummonersUnion.toc ./*.lua LICENSE CHANGELOG.md "$tmp/TheSummonersUnion/"
+cp -R Locales "$tmp/TheSummonersUnion/"
 sed -i "s/@project-version@/$version/" "$tmp/TheSummonersUnion/TheSummonersUnion.toc"
 mkdir -p dist
 rm -f "$out"

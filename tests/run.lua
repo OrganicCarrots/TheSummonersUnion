@@ -5,7 +5,7 @@ local DIR = ""
 
 local ns = {}
 for line in io.lines(DIR .. ADDON .. ".toc") do
-    local file = line:match("^([%w_]+%.lua)%s*$")
+    local file = line:match("^([%w_/]+%.lua)%s*$")
     if file then assert(loadfile(DIR .. file))(ADDON, ns) end
 end
 M.Fire("ADDON_LOADED", ADDON)

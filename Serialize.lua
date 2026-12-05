@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 local HEADER = "SummonersUnion:1"
 local SEP = "~"
@@ -37,9 +38,9 @@ local function field(v) if v ~= nil and v ~= "" then return v end end
 function ns.ParseExport(text)
     text = tostring(text or ""):gsub("\r", "")
     local header, body, sum = text:match("^%s*(SummonersUnion:%d+)\n(.*)\n#(%x+)%s*$")
-    if not header then return nil, "that isn't a Summoners Union export" end
-    if header ~= HEADER then return nil, "it was made by a newer version of the addon" end
-    if checksum(body) ~= sum:lower() then return nil, "the text was changed or cut off (checksum mismatch)" end
+    if not header then return nil, L["that isn't a Summoners Union export"] end
+    if header ~= HEADER then return nil, L["it was made by a newer version of the addon"] end
+    if checksum(body) ~= sum:lower() then return nil, L["the text was changed or cut off (checksum mismatch)"] end
     local out = {}
     for ln in (body .. "\n"):gmatch("(.-)\n") do
         if ln ~= "" then

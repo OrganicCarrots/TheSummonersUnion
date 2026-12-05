@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 local MENUS = { "MENU_UNIT_PLAYER", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER", "MENU_UNIT_ENEMY_PLAYER", "MENU_UNIT_FRIEND" }
 
@@ -24,22 +25,22 @@ local function addEntries(_, root, context)
     root:CreateDivider()
     local sub = root:CreateButton(ns.TITLE)
     if ns.db.players[key] then
-        sub:CreateButton("Unflag " .. display, function()
-            if ns.UnflagPlayer(key) then ns.Print("Removed your flag on " .. display .. ".") end
+        sub:CreateButton(L["Unflag "] .. display, function()
+            if ns.UnflagPlayer(key) then ns.Print(L["Removed your flag on "] .. display .. ".") end
         end)
     else
-        sub:CreateButton("Flag " .. display, function() ns.FlagByHand(key, display, gk, gn) end)
+        sub:CreateButton(L["Flag "] .. display, function() ns.FlagByHand(key, display, gk, gn) end)
     end
     if ns.HasIncidents(key) then
-        sub:CreateButton("Draft a Blizzard report", function() ns.ShowReportFor(key, display) end)
+        sub:CreateButton(L["Draft a Blizzard report"], function() ns.ShowReportFor(key, display) end)
     end
     if gk and gn then
         if ns.db.guilds[gk] then
-            sub:CreateButton("Unflag guild <" .. gn .. ">", function()
-                if ns.UnflagGuild(gk) then ns.Print("Removed your flag on <" .. gn .. ">.") end
+            sub:CreateButton(L["Unflag guild <"] .. gn .. ">", function()
+                if ns.UnflagGuild(gk) then ns.Print(L["Removed your flag on <"] .. gn .. ">.") end
             end)
         else
-            sub:CreateButton("Flag guild <" .. gn .. ">", function() ns.FlagGuildByHand(gk, gn) end)
+            sub:CreateButton(L["Flag guild <"] .. gn .. ">", function() ns.FlagGuildByHand(gk, gn) end)
         end
     end
 end

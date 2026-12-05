@@ -1,4 +1,5 @@
 local _, ns = ...
+local L = ns.L
 
 local PREFIX = "SUMUNION"
 local SEP, RSEP = "~", "^"
@@ -279,7 +280,7 @@ local function flooded(reporter, day)
         if warned[reporter] then return true end
         warned[reporter] = true
         local display = ns.DisplayName(reporter)
-        ns.Print(("Ignoring reports from %s: they filed more than %d in one day. /su trust %s counts them again."):format(
+        ns.Print((L["Ignoring reports from %s: they filed more than %d in one day. /su trust %s counts them again."]):format(
             display, ns.LIMITS.dailyReports, display))
     end
     return true
@@ -389,10 +390,10 @@ function ns.SlashPurge(rest)
     local what, hours = rest:lower():match("^(%S*)%s*(%S*)$")
     hours = tonumber(hours)
     if not (what == "all" or what == "channel" or what == "relays" or (what == "since" and hours and hours > 0)) then
-        ns.Print("Usage: /su purge all | channel | relays | since <hours>. Clears reports from other people, your own flags stay.")
+        ns.Print(L["Usage: /su purge all | channel | relays | since <hours>. Clears reports from other people, your own flags stay."])
         return
     end
-    ns.Print(("Cleared %d report(s) from other people. Your own flags are untouched."):format(ns.Purge(what, hours)))
+    ns.Print((L["Cleared %d report(s) from other people. Your own flags are untouched."]):format(ns.Purge(what, hours)))
 end
 
 local function syncRecords(since, skip, querier, full)
@@ -581,7 +582,7 @@ ns.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     if tooMany(senderKey) then
         ns.db.distrust[senderKey] = "auto"
         local display = ns.DisplayName(senderKey)
-        ns.Print(("Ignoring %s: they sent more than %d messages in a minute. /su trust %s counts them again."):format(
+        ns.Print((L["Ignoring %s: they sent more than %d messages in a minute. /su trust %s counts them again."]):format(
             display, ns.LIMITS.floodPerMinute, display))
         ns.Fire("FLAGS_CHANGED")
         return
