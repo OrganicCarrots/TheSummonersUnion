@@ -62,10 +62,85 @@ function ns.ShowKickPrompt(d)
     StaticPopup_Show("SUMMONERSUNION_KICKED", text, nil, d)
 end
 
+local LEFT_REASON = "left without paying after a summon"
+
+local function flagLeaver(d)
+    if d.test then
+        ns.Print("That was a preview; nothing was flagged.")
+        return
+    end
+    ns.FlagPlayer(d.key, { name = d.name, guildKey = d.guildKey, guild = d.guild, summons = 1,
+        zone = d.zone, kind = "manual", reason = LEFT_REASON, source = "you" })
+end
+
+StaticPopupDialogs["SUMMONERSUNION_LEFT"] = {
+    text = "%s",
+    button1 = "Flag player",
+    button2 = "They paid",
+    OnAccept = function(_, data) flagLeaver(data) end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    showAlert = true,
+    preferredIndex = 3,
+}
+
+function ns.ShowLeftPrompt(d)
+    local mins = math.max(0, math.floor((time() - (d.lastSummon or time())) / 60))
+    local text = ("%s left the group %s after your summon. Did they pay?"):format(d.name,
+        mins < 1 and "less than a minute" or (mins .. " minute" .. (mins == 1 and "" or "s")))
+    if (d.agreed or 0) > 0 then text = text .. (" They agreed to %s."):format(ns.MoneyText(d.agreed)) end
+    StaticPopup_Show("SUMMONERSUNION_LEFT", text, nil, d)
+end
+
+local requestShowing = false
+
+local function requestClosed()
+    requestShowing = false
+    C_Timer.After(0, function() ns.NextSummonRequest() end)
+end
+
+function ns.SummonRequestShowing()
+    if StaticPopup_Visible and not StaticPopup_Visible("SUMMONERSUNION_SUMMON_REQUEST") then requestShowing = false end
+    return requestShowing
+end
+
+StaticPopupDialogs["SUMMONERSUNION_SUMMON_REQUEST"] = {
+    text = "%s",
+    button1 = "Invite",
+    button2 = "Decline",
+    OnAccept = function(_, data)
+        requestClosed()
+        ns.AcceptSummonRequest(data)
+    end,
+    OnCancel = function() requestClosed() end,
+    OnHide = function() requestClosed() end,
+    timeout = 90,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+function ns.ShowSummonRequest(d)
+    local paid = (d.price or 0) > 0
+    local text = ("%s%s wants a %ssummon%s."):format(d.name, d.zone ~= "" and (" in " .. d.zone) or "",
+        paid and "" or "free ", paid and (" for " .. ns.MoneyText(d.price)) or "")
+    local s = ns.Status(d.key)
+    if s.flagged then text = text .. "\n\nFlagged: " .. ns.Describe(s, d.name) .. "." end
+    requestShowing = true
+    StaticPopup_Show("SUMMONERSUNION_SUMMON_REQUEST", text, nil, d)
+end
+
 local ROWS, ROW_H = 14, 20
 local frame, rows, tabButtons, tab, items, offset = nil, {}, {}, "all", {}, 0
 
+local function agoText(t)
+    local mins = math.max(0, math.floor((time() - (t or time())) / 60))
+    return mins < 1 and "just now" or (mins .. " min ago")
+end
+
 local function collect()
+    if tab == "summons" then return ns.SummonBoard() end
     local out = {}
     if tab == "all" or tab == "community" then
         for _, bucket in ipairs({ "players", "guilds" }) do
@@ -88,6 +163,12 @@ local function collect()
 end
 
 local function rowText(it)
+    if it.list == "summons" then
+        local what = ns.MoneyText(it.price)
+        if it.zone ~= "" then what = what .. ", " .. it.zone end
+        if it.note ~= "" then what = what .. ' |cffaaaaaa"' .. it.note .. '"|r' end
+        return it.name .. " |cffaaaaaa(" .. it.level .. ")|r", what, agoText(it.seen)
+    end
     if it.list == "community" then
         local l = it.latest
         local name = (it.bucket == "guilds" and ("<" .. (l.n or it.key) .. ">")) or (l.n or it.key)
@@ -113,6 +194,9 @@ end
 
 local function refresh()
     if not frame or not frame:IsShown() then return end
+    local board = ns.db.settings.showSummonBoard
+    if board then tabButtons.summons:Show() else tabButtons.summons:Hide() end
+    if tab == "summons" and not board then tab, offset = "all", 0 end
     items = collect()
     offset = math.max(0, math.min(offset, #items - ROWS))
     for i = 1, ROWS do
@@ -123,17 +207,29 @@ local function refresh()
             row.name:SetText(a)
             row.what:SetText(b)
             row.date:SetText(c)
+            row.remove:SetText(it.list == "summons" and "Request" or "Remove")
+            row.remove:SetWidth(it.list == "summons" and 66 or 54)
             if it.list == "community" then row.remove:Hide() else row.remove:Show() end
             row:Show()
         else
             row:Hide()
         end
     end
-    local communityN = ns.Count(ns.db.community.players) + ns.Count(ns.db.community.guilds)
-    frame.summary:SetText(("Your flags: %d players, %d guilds   Community reports: %d"):format(
-        ns.Count(ns.db.players), ns.Count(ns.db.guilds), communityN))
+    local empty = "Nothing here yet."
+    if tab == "summons" then
+        local me = ""
+        if ns.OfferingSummons() then
+            me = ("   You're listed at %s%s"):format(ns.MoneyText(ns.db.settings.summonPrice), ns.SummonsListed() and "" or " (paused)")
+        end
+        frame.summary:SetText(("Warlocks offering summons: %d%s"):format(#items, me))
+        empty = "No warlocks listed right now."
+    else
+        local communityN = ns.Count(ns.db.community.players) + ns.Count(ns.db.community.guilds)
+        frame.summary:SetText(("Your flags: %d players, %d guilds   Community reports: %d"):format(
+            ns.Count(ns.db.players), ns.Count(ns.db.guilds), communityN))
+    end
     frame.page:SetText(#items > ROWS and ("%d-%d of %d, scroll for more"):format(offset + 1, math.min(offset + ROWS, #items), #items)
-        or (#items == 0 and "Nothing here yet." or ""))
+        or (#items == 0 and empty or ""))
 end
 
 local function button(parent, text, w, onClick)
@@ -166,13 +262,14 @@ local function build()
     title:SetPoint("TOP", 0, -6)
     title:SetText(ns.TITLE)
 
-    local tabs = { { "all", "All" }, { "players", "Players" }, { "guilds", "Guilds" }, { "community", "Community" } }
+    local tabs = { { "all", "All" }, { "players", "Players" }, { "guilds", "Guilds" }, { "community", "Community" },
+                   { "summons", "Summons" } }
     for i, t in ipairs(tabs) do
-        local b = button(frame, t[2], 100, function()
+        local b = button(frame, t[2], 84, function()
             tab, offset = t[1], 0
             refresh()
         end)
-        b:SetPoint("TOPLEFT", 14 + (i - 1) * 104, -30)
+        b:SetPoint("TOPLEFT", 14 + (i - 1) * 88, -30)
         tabButtons[t[1]] = b
     end
 
@@ -199,7 +296,7 @@ local function build()
         row.what:SetWordWrap(false)
         row.date = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         row.date:SetPoint("LEFT", 484, 0)
-        row.date:SetWidth(62)
+        row.date:SetWidth(56)
         row.date:SetJustifyH("LEFT")
         row.remove = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
         row.remove:SetSize(54, 18)
@@ -208,11 +305,13 @@ local function build()
         row.remove:SetScript("OnClick", function()
             local it = row.item
             if not it then return end
+            if it.list == "summons" then ns.RequestSummon(it.key) return end
             if it.list == "players" then ns.UnflagPlayer(it.key) elseif it.list == "guilds" then ns.UnflagGuild(it.key) end
         end)
         row:EnableMouse(true)
         row:SetScript("OnEnter", function(self)
-            local why = self.item and self.item.rec and (self.item.rec.reason or self.item.rec.note)
+            local it = self.item
+            local why = it and ((it.rec and (it.rec.reason or it.rec.note)) or (it.list == "summons" and it.note ~= "" and it.note))
             if not why then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine(self.name:GetText(), 1, 1, 1)
@@ -233,6 +332,8 @@ local function build()
     end):SetPoint("BOTTOMRIGHT", -182, 12)
 
     ns.Listen("FLAGS_CHANGED", refresh)
+    ns.Listen("SUMMONS_CHANGED", refresh)
+    ns.Listen("SETTING_CHANGED", function(field) if field == "showSummonBoard" then refresh() end end)
 end
 
 function ns.ToggleWindow()

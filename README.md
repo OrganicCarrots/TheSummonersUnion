@@ -13,6 +13,18 @@ shares flags with other people running the addon.
   group disbands) within 20 minutes of your last summon, a popup asks if you want to flag the
   leader, or the leader and their guild. Leaving on your own doesn't trigger it, and nothing
   gets flagged unless you click.
+- If you're leading a party and someone leaves within 5 minutes of you summoning them, it asks
+  if they paid. Click Flag player to flag them, or They paid to forget about it. Meant for
+  summon services where people take the summon and leave. Kicking someone yourself or the
+  group breaking up doesn't count, and raids are left alone.
+- Warlocks (level 20+) can list themselves as offering summons with `/su summons on 5g`.
+  Other people running the addon in your guild, group or the union channel see you in the
+  Summons tab of the list window, with your price, zone and a short note, and can send you a
+  request. You get a popup with Invite and Decline, and if they're flagged it says so. If you
+  invite them and they leave without paying, the "did they pay?" popup reminds you what they
+  agreed to. Your listing pauses while you're AFK, in combat, in an instance or in a raid,
+  and warlocks you've flagged, or that are flagged on your list, don't show up. It's off by
+  default.
 - Raid warning when a flagged player invites you or joins your group, same for members of a
   flagged guild. It tells you how many times they've been flagged and by how many people,
   e.g. "flagged 6 times by 4 union members". Optional auto-decline (off by default).
@@ -52,6 +64,8 @@ shares flags with other people running the addon.
 | `/su purge all\|channel\|relays\|since <hours>` | Clear reports from other people (all, only from the union channel, only passed-on ones, or only recent ones). Your own flags stay |
 | `/su set window <minutes>` | How soon after your last summon a kick counts (default 20) |
 | `/su set minsummons <n>` | Summons needed before a kick counts (default 1) |
+| `/su set leftprompt on\|off` | Ask if someone who left right after your summon paid (default on) |
+| `/su set leftwindow <minutes>` | How soon after your summon they have to leave (default 5) |
 | `/su set threshold <n>` | How many people you know need to report someone before you see it (default 2) |
 | `/su set strangers <n>` | ...or how many people in all, counting ones you don't know (default 4) |
 | `/su set strangers on\|off` | Off ignores strangers' reports completely, only people you know count |
@@ -61,8 +75,13 @@ shares flags with other people running the addon.
 | `/su set expiry <days>` | Ignore other people's reports after this long (default 180, 0 = never) |
 | `/su set flagexpiry <days>` | Forget your own flags after this long, checked at login (default 0 = never) |
 | `/su set reasons on\|off` | Show the reasons you gave next to your flags in the list (default on) |
+| `/su summons on [price]` | List yourself as offering summons (warlocks, level 20+). Price like `5g`, `50s` or `5g50s`, a plain number is gold |
+| `/su summons off` | Stop offering summons |
+| `/su summons price <price>`, `/su summons note <text>` | Change your price, or add a short note like "at the Org bank" |
+| `/su summons hide\|show` | Hide or show warlocks offering summons in the list (default show) |
 | `/su minimap` | Show/hide the minimap button |
 | `/su test` | Show the kick popup without flagging anything |
+| `/su test left` | Show the leave popup without flagging anything |
 
 ## Abuse and false reports
 

@@ -24,6 +24,8 @@ ns.DEFAULTS = {
         promptOnDisband = true,
         minSummons = 1,
         summonWindowMinutes = 20,
+        promptOnLeave = true,
+        leaveWindowMinutes = 5,
         warnOnInvite = true,
         warnInGroup = true,
         autoDecline = false,
@@ -43,6 +45,11 @@ ns.DEFAULTS = {
         showMinimap = true,
         showReasons = true,
         minimapAngle = 225,
+        offerSummons = false,
+        summonCharacter = "",
+        summonPrice = 50000,
+        summonNote = "",
+        showSummonBoard = true,
     },
 }
 
@@ -295,6 +302,8 @@ local SETTINGS = {
     warngroup = { "warnInGroup", "bool" },
     promptkick = { "promptOnKick", "bool" },
     promptdisband = { "promptOnDisband", "bool" },
+    leftprompt = { "promptOnLeave", "bool" },
+    leftwindow = { "leaveWindowMinutes", "number", 1, 60 },
     trustguild = { "trustGuildmates", "bool" },
     relays = { "acceptRelays", "bool" },
     forward = { "forwardReports", "bool" },
@@ -335,6 +344,10 @@ local HELP = {
     "/su set <option> <value> - type /su set to list the options",
     "/su minimap - show or hide the minimap button",
     "/su test - preview the prompt you get after a summon-kick",
+    "/su test left - preview the prompt you get when someone leaves right after your summon",
+    "/su summons on [price] - list yourself as offering summons, like /su summons on 5g (warlocks, level 20+)",
+    "/su summons off  |  /su summons price <price>  |  /su summons note <text>",
+    "/su summons hide|show - hide or show warlocks offering summons in the list",
 }
 
 local function onoff(v)
@@ -438,11 +451,18 @@ function ns.Slash(msg)
         ns.SlashPurge(rest)
     elseif cmd == "set" then
         setCommand(rest)
+    elseif cmd == "summons" then
+        ns.SlashSummons(rest)
     elseif cmd == "minimap" then
         local on = onoff(rest)
         if on == nil then on = not ns.db.settings.showMinimap end
         ns.SetSetting("showMinimap", on)
         ns.Print(on and "Minimap button shown." or "Minimap button hidden. /su minimap brings it back.")
+    elseif cmd == "test" and rest:lower() == "left" then
+        ns.ShowLeftPrompt({
+            key = "example-realm", name = "Example-Realm", zone = GetRealZoneText and GetRealZoneText() or "",
+            lastSummon = time() - 120, test = true,
+        })
     elseif cmd == "test" then
         ns.ShowKickPrompt({
             key = "example-realm", name = "Example-Realm", guildKey = "example guild@realm", guild = "Example Guild",

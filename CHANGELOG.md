@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.0-beta2.6.0
+
+- If you're leading the group and someone leaves within 5 minutes of your summon, it asks if they paid and offers to flag them. For summon services where people take the summon and leave. Turn it off with `/su set leftprompt off`, change the time with `/su set leftwindow`, or preview it with `/su test left`.
+- Warlocks can list themselves as offering summons with a price: `/su summons on 5g`, or the checkbox in the options. It pauses while you're AFK, in combat, in an instance or in a raid.
+- Anyone can see who's offering in the new Summons tab of the list window and send them a request. The warlock gets a popup to invite or decline.
+- If you invited someone from a request, the "did they pay?" popup tells you the price they agreed to.
+
 ## v1.0.0-beta2.5.5
 
 - The union channel now moves itself to the bottom of your channel list after it joins, so your other channels keep their numbers.

@@ -16,6 +16,7 @@ Serialize.lua
 Flags.lua
 Comm.lua
 Detect.lua
+Summons.lua
 Tooltip.lua
 UI.lua
 Options.lua

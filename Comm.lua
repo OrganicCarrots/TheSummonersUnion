@@ -69,6 +69,27 @@ function ns.EncodeQuery(sinceDay, full)
     return table.concat({ PROTO, "Q", tostring(sinceDay or 0), full and "all" or "" }, SEP)
 end
 
+function ns.EncodeSummon(verb, ...)
+    local parts = { PROTO, "S", verb }
+    for i = 1, select("#", ...) do parts[#parts + 1] = clean(select(i, ...), 48) end
+    return table.concat(parts, SEP)
+end
+
+local function plain(s)
+    return (tostring(s or ""):gsub("[^\32-\126]", ""):gsub("|", ""):sub(1, 48))
+end
+
+local function decodeSummon(f)
+    local verb = f[2]
+    if verb == "on" then
+        return { type = "S", verb = verb, price = tonumber(f[3]), level = tonumber(f[4]), zone = plain(f[5]), note = plain(f[6]) }
+    elseif verb == "req" then
+        return { type = "S", verb = verb, zone = plain(f[3]) }
+    elseif verb == "off" or verb == "ok" then
+        return { type = "S", verb = verb }
+    end
+end
+
 local function personKey(k)
     if k and ns.HomeRealm() == "" then return ns.PersonKey(k) end
     return k
@@ -82,6 +103,7 @@ end
 local function decodeRecord(f)
     local t = f[1]
     if t == "Q" then return { type = "Q", since = tonumber(f[2]) or 0, full = f[3] == "all" } end
+    if t == "S" then return decodeSummon(f) end
     if t ~= "F" and t ~= "X" and t ~= "R" and t ~= "Y" then return nil end
     local kind, id = f[2], f[3] or ""
     local m = { type = t, kind = kind }
@@ -131,7 +153,7 @@ function ns.DecodeMessages(text)
     if body:sub(1, 2) == "B" .. SEP then
         for rec in (body:sub(3) .. RSEP):gmatch("(.-)%^") do
             local m = decodeRecord(split(rec))
-            if m and m.type ~= "Q" then list[#list + 1] = m end
+            if m and m.type ~= "Q" and m.type ~= "S" then list[#list + 1] = m end
         end
     else
         list[1] = decodeRecord(split(body))
@@ -235,6 +257,14 @@ end
 
 local function broadcast(text)
     for _, s in ipairs(scopes()) do ns.Send(text, s[1], s[2], true) end
+end
+
+function ns.BroadcastPresence(text)
+    for _, s in ipairs(scopes()) do ns.Send(text, s[1], s[2]) end
+end
+
+function ns.BroadcastNow(text)
+    for _, s in ipairs(scopes()) do pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, s[1], s[2]) end
 end
 
 local function nextRevision(old)
@@ -594,6 +624,8 @@ ns.On("CHAT_MSG_ADDON", function(prefix, text, channel, sender)
     for _, m in ipairs(list) do
         if m.type == "Q" then
             onQuery(channel, senderKey, m.since, m.full)
+        elseif m.type == "S" then
+            if ns.OnSummonMessage then ns.OnSummonMessage(senderKey, sender, channel, m) end
         else
             local reporter = m.reporter or senderKey
             local id = ns.RecordId(m.kind, m.key, reporter)

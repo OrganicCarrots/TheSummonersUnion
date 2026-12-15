@@ -167,7 +167,22 @@ GetNumGroupMembers = function()
     return M.inGroup and n or 0
 end
 DeclineGroup = function() M.declined = M.declined + 1 end
+UnitLevel = function() return M.level end
+UnitIsAFK = function() return M.afk end
+InCombatLockdown = function() return M.combat end
+UnitAffectingCombat = function() return M.combat end
+IsInInstance = function() return M.inInstance, M.inInstance and "party" or "none" end
+SendChatMessage = function(...) table.insert(M.chatSent, { ... }) end
+C_PartyInfo = { InviteUnit = function(name) table.insert(M.invited, name) end }
 LeaveParty = function() M.SetGroup(nil) end
+UninviteUnit = function(name)
+    local left = {}
+    for i = 1, 4 do
+        local m = M.units["party" .. i]
+        if m and m.name ~= name then left[#left + 1] = m end
+    end
+    M.SetGroup(#left > 0 and left or nil)
+end
 
 function M.SetGroup(members)
     local me = M.units.player
@@ -199,6 +214,7 @@ function M.Reset()
     M.sent, M.chat, M.alerts, M.popups, M.declined, M.tooltip = {}, {}, {}, {}, 0, {}
     M.units = { player = { name = "Mylock", guild = "The Union" } }
     M.inGroup, M.raid, M.instance = false, false, false
+    M.level, M.afk, M.combat, M.inInstance, M.chatSent, M.invited = 60, false, false, false, {}, {}
     M.channels, M.leftChannels, M.openedCategory, M.swaps = { General = 1, Trade = 2, LocalDefense = 3, LookingForGroup = 4 }, {}, nil, {}
 end
 M.Reset()

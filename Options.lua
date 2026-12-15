@@ -155,19 +155,23 @@ local function build()
         "How soon after your last summon a kick or disband counts.")
     stepper(LEFT_X, -174, "minSummons", "Summons needed", { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, plain,
         "How many Rituals of Summoning you must have finished in that group before you're asked.")
+    checkbox(LEFT_X, -204, "promptOnLeave", "Ask if someone leaves after a summon",
+        "When you lead a party and someone leaves on their own soon after you summoned them, ask whether they paid and offer to flag them. For summon services. Nothing is flagged unless you click.")
+    stepper(LEFT_X, -230, "leaveWindowMinutes", "They must leave within", { 1, 2, 3, 5, 10, 15, 20, 30 }, minutes,
+        "How soon after your summon someone has to leave for you to be asked.")
 
-    header(LEFT_X, -214, "Warnings")
-    checkbox(LEFT_X, -234, "warnOnInvite", "Warn on invites from flagged players",
+    header(LEFT_X, -266, "Warnings")
+    checkbox(LEFT_X, -286, "warnOnInvite", "Warn on invites from flagged players",
         "Show a raid warning when a flagged player, or a member of a flagged guild, invites you.")
-    checkbox(LEFT_X, -260, "warnInGroup", "Warn when one is in your group",
+    checkbox(LEFT_X, -312, "warnInGroup", "Warn when one is in your group",
         "Show a raid warning when a flagged player joins your group, or once per flagged guild.")
-    checkbox(LEFT_X, -286, "autoDecline", "Decline their invites automatically",
+    checkbox(LEFT_X, -338, "autoDecline", "Decline their invites automatically",
         "Decline group invites from flagged players without asking. You still get the warning.")
 
-    header(LEFT_X, -326, "Display")
-    checkbox(LEFT_X, -346, "showMinimap", "Show the minimap button",
+    header(LEFT_X, -378, "Display")
+    checkbox(LEFT_X, -398, "showMinimap", "Show the minimap button",
         "Left-click the button for the list, right-click for these options, drag it to move it. On Retail the addon is also in the AddOns menu by the minimap.")
-    checkbox(LEFT_X, -372, "showReasons", "Show your reasons in the list",
+    checkbox(LEFT_X, -424, "showReasons", "Show your reasons in the list",
         "Show the reason you gave (or who you summoned) next to your own flags in the list. Hover over a row to read it in full.")
 
     header(RIGHT_X, -70, "Sharing")
@@ -198,15 +202,31 @@ local function build()
     stepper(RIGHT_X, -420, "flagExpiryDays", "Forget your flags after", { 90, 180, 365, 730, 0 }, days,
         "Forget your own (and imported) flags once they're this old. Checked when you log in or /reload, so you can change your mind first.", true)
 
+    header(LEFT_X, -458, "Summons")
+    local offer = checkbox(LEFT_X, -478, "offerSummons", "Offer summons (warlocks)",
+        ("List yourself as offering summons, at your price, for other addon users in your guild, group and the union channel. They can send you a request from the list window. Pauses while you're AFK, in combat, in an instance or in a raid. Warlocks level %d and up. /su summons note adds a short note."):format(ns.SUMMON_MIN_LEVEL))
+    offer:SetScript("OnClick", function(self)
+        ns.SetSummonOffer(self:GetChecked() and true or false)
+        self:Refresh()
+    end)
+    offer.Refresh = function(self)
+        local st = ns.db.settings
+        self:SetChecked(st.offerSummons and st.summonCharacter == ns.playerKey)
+    end
+    checkbox(LEFT_X, -504, "showSummonBoard", "Show warlocks offering summons",
+        "Show the Summons tab in the list window with warlocks who listed themselves. Turn it off to ignore their listings.")
+    stepper(RIGHT_X, -478, "summonPrice", "Your price", { 0, 10000, 20000, 30000, 50000, 100000, 200000, 500000 }, ns.MoneyText,
+        "What you ask for a summon. /su summons price sets any amount, like 7g50s.")
+
     panel.resetButton = button("Reset to defaults", 130, function() StaticPopup_Show("SUMMONERSUNION_RESET") end)
-    panel.resetButton:SetPoint("TOPLEFT", LEFT_X, -406)
+    panel.resetButton:SetPoint("TOPLEFT", LEFT_X, -540)
     panel.purgeButton = button("Clear community reports", 170, function() StaticPopup_Show("SUMMONERSUNION_PURGE") end)
-    panel.purgeButton:SetPoint("TOPLEFT", LEFT_X, -434)
+    panel.purgeButton:SetPoint("TOPLEFT", LEFT_X, -568)
     tooltipFor(panel.purgeButton, "Clear community reports",
         "Throws away every report other players sent you, in case bad ones got in. Your own flags stay. /su purge has more options.")
 
     local list = button("Open the list", 110, function() ns.ToggleWindow() end)
-    list:SetPoint("TOPLEFT", RIGHT_X, -458)
+    list:SetPoint("TOPLEFT", RIGHT_X, -540)
     local export = button("Export", 80, function() ns.ShowExport() end)
     export:SetPoint("LEFT", list, "RIGHT", 6, 0)
     local import = button("Import", 80, function() ns.ShowImport() end)
