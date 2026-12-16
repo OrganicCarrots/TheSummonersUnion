@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.0-beta2.6.1
+
+- The "did they pay?" popup no longer shows for someone who traded you money after a summon, and never shows if your summon price is free. If they paid less than they agreed to, it tells you how much.
+- The summon-kick popup no longer shows for a leader who paid you.
+
 ## v1.0.0-beta2.6.0
 
 - If you're leading the group and someone leaves within 5 minutes of your summon, it asks if they paid and offers to flag them. For summon services where people take the summon and leave. Turn it off with `/su set leftprompt off`, change the time with `/su set leftwindow`, or preview it with `/su test left`.

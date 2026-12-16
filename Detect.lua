@@ -8,6 +8,7 @@ local leftAt = 0
 local selfGone = 0
 local pendingTargets = {}
 local uninvited = {}
+local trade
 local EVAL_DELAY = 2
 local UNINVITE_GRACE = 30
 
@@ -24,7 +25,7 @@ end
 
 local function newSession()
     return { started = time(), summons = 0, lastSummon = 0, targets = {}, members = {},
-             summoned = {}, asked = {}, zone = GetRealZoneText and GetRealZoneText() or "" }
+             summoned = {}, asked = {}, paid = {}, zone = GetRealZoneText and GetRealZoneText() or "" }
 end
 
 local function inInstanceGroup()
@@ -38,11 +39,16 @@ function ns.ConsiderLeaver(s, key)
     if uninvited[key] and time() - uninvited[key] <= UNINVITE_GRACE then return end
     local at = s.summoned[key] or s.blindSummon
     if not at or time() - at > st.leaveWindowMinutes * 60 then return end
+    if (st.summonPrice or 0) <= 0 then return end
+    local agreed = ns.AgreedPrice and ns.AgreedPrice(key)
+    local paid = (s.paid and s.paid[key]) or 0
+    if agreed and agreed <= 0 then return end
+    if paid > 0 and (not agreed or paid >= agreed) then return end
     s.asked[key] = true
     local m = s.members[key] or {}
     ns.ShowLeftPrompt({
         key = key, name = m.name or ns.DisplayName(key), guildKey = m.guildKey, guild = m.guild,
-        zone = s.zone, lastSummon = at, at = time(), agreed = ns.AgreedPrice and ns.AgreedPrice(key),
+        zone = s.zone, lastSummon = at, at = time(), agreed = agreed, paid = paid,
     })
 end
 
@@ -116,6 +122,7 @@ function ns.ConsiderKick(s, kind)
     if (s.summons or 0) < st.minSummons then return end
     if time() - (s.lastSummon or 0) > st.summonWindowMinutes * 60 then return end
     if not s.leader or s.leader == ns.playerKey then return end
+    if ((s.paid and s.paid[s.leader]) or 0) > 0 then return end
     local leader = s.members[s.leader] or {}
     ns.ShowKickPrompt({
         key = s.leader, name = leader.name or s.leader, guildKey = leader.guildKey, guild = leader.guild,
@@ -193,3 +200,62 @@ ns.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, castGUID, spellID)
 end)
 
 function ns.CurrentSession() return session end
+
+function ns.PaidBy(key)
+    return (key and session and session.paid and session.paid[key]) or 0
+end
+
+local function tradeMoney()
+    if not trade or type(GetTargetTradeMoney) ~= "function" then return end
+    local money = GetTargetTradeMoney()
+    if ns.IsSecret(money) then return end
+    money = tonumber(money)
+    if money then trade.money = math.max(0, math.floor(money)) end
+end
+
+ns.On("TRADE_SHOW", function()
+    trade = nil
+    local key = ns.UnitKey("NPC")
+    if not key and type(UnitName) == "function" then
+        local name, realm = UnitName("NPC")
+        if type(name) == "string" and not ns.IsSecret(name) and not ns.IsSecret(realm) and name ~= "" then
+            key = ns.PlayerKey(name, type(realm) == "string" and realm or nil)
+        end
+    end
+    if not key or key == ns.playerKey then return end
+    trade = { key = key, money = 0 }
+    tradeMoney()
+end)
+ns.On("TRADE_MONEY_CHANGED", tradeMoney)
+ns.On("TRADE_ACCEPT_UPDATE", tradeMoney)
+ns.On("TRADE_CLOSED", function()
+    if trade and not trade.closed then trade.closed = time() end
+end)
+
+local function tradeDone()
+    local t = trade
+    trade = nil
+    if not t or t.money <= 0 or not IsInGroup() then return end
+    if not session then scanRoster() end
+    if not session then return end
+    session.paid[t.key] = (session.paid[t.key] or 0) + t.money
+end
+
+local function says(a, b, want)
+    if not want then return false end
+    for _, msg in pairs({ a, b }) do
+        if type(msg) == "string" and not ns.IsSecret(msg) and msg == want then return true end
+    end
+    return false
+end
+
+ns.On("UI_INFO_MESSAGE", function(a, b)
+    if not trade then return end
+    if trade.closed and time() - trade.closed > 5 then
+        trade = nil
+    elseif says(a, b, ERR_TRADE_COMPLETE) then
+        tradeDone()
+    elseif says(a, b, ERR_TRADE_CANCELLED) then
+        trade = nil
+    end
+end)

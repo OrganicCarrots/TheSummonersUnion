@@ -106,6 +106,9 @@ GetSpellInfo = function(id) if id == 698 then return "Ritual of Summoning" end r
 ERR_UNINVITE_YOU = "You have been removed from the group."
 ERR_GROUP_DISBANDED = "Your group has been disbanded."
 ERR_LEFT_GROUP_YOU = "You leave the group."
+ERR_TRADE_COMPLETE = "Trade complete."
+ERR_TRADE_CANCELLED = "Trade cancelled."
+GetTargetTradeMoney = function() return M.tradeMoney end
 C_ChatInfo = {
     RegisterAddonMessagePrefix = function() return true end,
     SendAddonMessage = function(prefix, text, chatType, target)
@@ -163,7 +166,7 @@ end
 IsInRaid = function() return M.raid end
 GetNumGroupMembers = function()
     local n = 0
-    for u in pairs(M.units) do if u ~= "target" then n = n + 1 end end
+    for u in pairs(M.units) do if u ~= "target" and u ~= "NPC" then n = n + 1 end end
     return M.inGroup and n or 0
 end
 DeclineGroup = function() M.declined = M.declined + 1 end
@@ -182,6 +185,23 @@ UninviteUnit = function(name)
         if m and m.name ~= name then left[#left + 1] = m end
     end
     M.SetGroup(#left > 0 and left or nil)
+end
+
+function M.Trade(name, copper, finish, oldStyle)
+    M.units.NPC = { name = name }
+    M.tradeMoney = 0
+    M.Fire("TRADE_SHOW")
+    M.tradeMoney = copper
+    M.Fire("TRADE_MONEY_CHANGED")
+    M.Fire("TRADE_ACCEPT_UPDATE", 1, 1)
+    M.tradeMoney = 0
+    M.units.NPC = nil
+    M.Fire("TRADE_CLOSED")
+    if finish and oldStyle then
+        M.Fire("UI_INFO_MESSAGE", ERR_TRADE_COMPLETE)
+    elseif finish then
+        M.Fire("UI_INFO_MESSAGE", 230, ERR_TRADE_COMPLETE)
+    end
 end
 
 function M.SetGroup(members)
@@ -215,6 +235,7 @@ function M.Reset()
     M.units = { player = { name = "Mylock", guild = "The Union" } }
     M.inGroup, M.raid, M.instance = false, false, false
     M.level, M.afk, M.combat, M.inInstance, M.chatSent, M.invited = 60, false, false, false, {}, {}
+    M.tradeMoney = 0
     M.channels, M.leftChannels, M.openedCategory, M.swaps = { General = 1, Trade = 2, LocalDefense = 3, LookingForGroup = 4 }, {}, nil, {}
 end
 M.Reset()

@@ -11,12 +11,14 @@ shares flags with other people running the addon.
 
 - Counts your Ritual of Summoning casts while you're in a group. If you get kicked (or the
   group disbands) within 20 minutes of your last summon, a popup asks if you want to flag the
-  leader, or the leader and their guild. Leaving on your own doesn't trigger it, and nothing
-  gets flagged unless you click.
+  leader, or the leader and their guild. Leaving on your own doesn't trigger it, a leader who
+  traded you money doesn't count, and nothing gets flagged unless you click.
 - If you're leading a party and someone leaves within 5 minutes of you summoning them, it asks
   if they paid. Click Flag player to flag them, or They paid to forget about it. Meant for
   summon services where people take the summon and leave. Kicking someone yourself or the
-  group breaking up doesn't count, and raids are left alone.
+  group breaking up doesn't count, and raids are left alone. It skips anyone who traded you
+  money (any amount), and never asks if your summon price is free. If they paid less than
+  they agreed to, it shows how much they gave you.
 - Warlocks (level 20+) can list themselves as offering summons with `/su summons on 5g`.
   Other people running the addon in your guild, group or the union channel see you in the
   Summons tab of the list window, with your price, zone and a short note, and can send you a

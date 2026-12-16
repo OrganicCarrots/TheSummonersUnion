@@ -89,7 +89,12 @@ function ns.ShowLeftPrompt(d)
     local mins = math.max(0, math.floor((time() - (d.lastSummon or time())) / 60))
     local text = ("%s left the group %s after your summon. Did they pay?"):format(d.name,
         mins < 1 and "less than a minute" or (mins .. " minute" .. (mins == 1 and "" or "s")))
-    if (d.agreed or 0) > 0 then text = text .. (" They agreed to %s."):format(ns.MoneyText(d.agreed)) end
+    if (d.paid or 0) > 0 and (d.agreed or 0) > 0 then
+        text = text .. ("\n\nThey traded you %s; they agreed to %s."):format(ns.MoneyText(d.paid), ns.MoneyText(d.agreed))
+    else
+        if (d.agreed or 0) > 0 then text = text .. (" They agreed to %s."):format(ns.MoneyText(d.agreed)) end
+        text = text .. "\n\nNo trade from them seen. If they paid another way, click They paid."
+    end
     StaticPopup_Show("SUMMONERSUNION_LEFT", text, nil, d)
 end
 
